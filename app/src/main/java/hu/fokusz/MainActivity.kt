@@ -13,7 +13,6 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,7 +34,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -87,20 +85,10 @@ import java.security.SecureRandom
 import java.util.Locale
 import kotlin.math.abs
 
-private val Midnight get() = FokuszAppearance.look.background
 private val Panel get() = FokuszAppearance.look.surface
 private val Panel2 get() = FokuszAppearance.look.hero
 private val Mint get() = FokuszAppearance.look.link
-private var legacyAccent by mutableStateOf(Color(0xFF7BE7C1))
-fun updateFokuszTheme(theme: String) {
-    legacyAccent = when (theme) {
-        "lila" -> Color(0xFFB9AAFF)
-        "arany" -> Color(0xFFFFC78D)
-        else -> Color(0xFF7BE7C1)
-    }
-}
-private val Gold get() = if (FokuszAppearance.look.dark) Color(0xFFFFC78D) else Color(0xff8a4a18)
-private val Lilac get() = if (FokuszAppearance.look.dark) Color(0xFFB9AAFF) else Color(0xff66478b)
+private val Gold get() = FokuszAppearance.look.warning
 private val Muted get() = FokuszAppearance.look.muted
 private val White get() = FokuszAppearance.look.foreground
 private val Border get() = FokuszAppearance.look.outline
@@ -205,18 +193,6 @@ class MainActivity : ComponentActivity() {
                                   highlight: Boolean = false, onClick: () -> Unit) =
     FokuszAction(text, modifier, enabled, primary = highlight, onClick = onClick)
 
-@Composable private fun LegacyPage(content: @Composable ColumnScope.() -> Unit) {
-    MaterialTheme(colorScheme = androidx.compose.material3.darkColorScheme(
-        primary = legacyAccent, onPrimary = Color(0xff090f1f), surface = Color(0xff141e32),
-        onSurface = Color(0xfff5f7ff), onSurfaceVariant = Color(0xffa7b4cc)
-    ), typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
-        Surface(color = Color(0xff141e32), shape = FokuszAppearance.look.shape) {
-            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
-                content = content)
-        }
-    }
-}
-
 @Composable private fun NavTab(title: String, symbol: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     Box(
         modifier
@@ -242,7 +218,6 @@ class MainActivity : ComponentActivity() {
     var tab by rememberSaveable { mutableStateOf(0) }
     LaunchedEffect(openTab, openTabRevision) { if (openTab in 0..12) tab = openTab }
     LaunchedEffect(quizShare?.id) { if (quizShare != null) tab = 11 }
-    LaunchedEffect(Unit) { updateFokuszTheme(FocusPrefs.theme(ctx)) }
     var bal by remember { mutableStateOf(Store.bal(ctx)) }
     var isRunning by remember { mutableStateOf(FocusService.isRunning) }
     var usageOk by remember { mutableStateOf(UsageGuard.allowed(ctx)) }
@@ -516,7 +491,7 @@ class MainActivity : ComponentActivity() {
                 Modifier.fillMaxWidth().animateContentSize().clip(RoundedCornerShape(17.dp))
                     .background(Brush.horizontalGradient(
                         listOf(Panel, Panel2)))
-                    .border(1.dp,Color(0xFF395B65),RoundedCornerShape(17.dp))
+                    .border(1.dp,Border,RoundedCornerShape(17.dp))
                     .padding(horizontal=13.dp,vertical=11.dp),
                 verticalAlignment=Alignment.CenterVertically,
                 horizontalArrangement=Arrangement.spacedBy(8.dp)
@@ -532,7 +507,7 @@ class MainActivity : ComponentActivity() {
                 } else {
                     OutlinedButton(onClick={tab=8},
                         colors=ButtonDefaults.outlinedButtonColors(contentColor=Gold),
-                        border=BorderStroke(1.dp,Color(0xFF6F6753)),
+                        border=BorderStroke(1.dp,FokuszAppearance.look.controlOutline),
                         shape=RoundedCornerShape(12.dp)) {
                         Text("🔥 DUO +3",fontSize=12.sp)
                     }
@@ -665,7 +640,7 @@ class MainActivity : ComponentActivity() {
 
             FokuszCard(Modifier.onGloballyPositioned { gamePositions[2] = it.positionInParent().y.toInt() }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("♠  BLACKJACK", color = Lilac, fontWeight = FontWeight.Bold, fontSize = 19.sp)
+                    Text("♠  BLACKJACK", color = Mint, fontWeight = FontWeight.Bold, fontSize = 19.sp)
                     Spacer(Modifier.weight(1f))
                     Text("3:2 BLACKJACK", color = Muted, fontSize = 11.sp)
                 }
@@ -722,9 +697,9 @@ class MainActivity : ComponentActivity() {
                 Text("Split: azonos értékű kártyáknál, legfeljebb 4 kézig. Az új kézhez külön fedezet kell.",
                     color = Muted, fontSize = 11.sp)
             }
-            LegacyPage { GamblingSummaryPanel(GambleStats.staked(ctx)) }
+            GamblingSummaryPanel(GambleStats.staked(ctx))
         } else if (tab == 1) {
-            LegacyPage { QuestPanel(isRunning, usageOk, overlayOk, { tab = 2 }, { tab = 6 }) }
+            QuestPanel(isRunning, usageOk, overlayOk, { tab = 2 }, { tab = 6 })
         } else if (tab == 2) {
             ScreenTimeOverview(bal, isRunning && usageOk && overlayOk, { tab = 12 }, { tab = 6 })
             GlassCard {
@@ -776,11 +751,9 @@ class MainActivity : ComponentActivity() {
                 Text("A napi 30 perc minden figyelt alkalmazásra közös. A játékkal szerzett idő hozzáadódik.",
                     color = Muted, fontSize = 12.sp)
             }
-            LegacyPage {
-                SocialUnlockSettings()
-                FocusSchedulesPanel()
-                ScreenTimePanel()
-            }
+            SocialUnlockSettings()
+            FocusSchedulesPanel()
+            ScreenTimePanel()
             GlassCard {
                 Text("TIPP XIAOMI TELEFONHOZ", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Text("A stabil háttérfigyeléshez állíts be korlátozás nélküli akkumulátorhasználatot a Fókusz alkalmazásinformációs oldalán.",
@@ -789,26 +762,25 @@ class MainActivity : ComponentActivity() {
                     color = Muted, fontSize = 12.sp)
             }
         } else if (tab == 3) {
-            LegacyPage { StatsPanel() }
+            StatsPanel()
         } else if (tab == 4) {
-            LegacyPage { CoachPanel() }
+            CoachPanel()
         } else if (tab == 5) {
-            LegacyPage { FocusPanel(isRunning, usageOk, overlayOk) { tab = 2 } }
+            FocusPanel(isRunning, usageOk, overlayOk) { tab = 2 }
         } else if (tab == 6) {
-            ThemePicker()
-            LegacyPage { OptionsPanel() }
+            OptionsPanel()
         } else if (tab == 7) {
-            LegacyPage { CalendarPanel() }
+            CalendarPanel()
         } else if(tab == 8) {
-            LegacyPage { DuolingoPanel() }
+            DuolingoPanel()
         }
         else if(tab==9) {
             WeeklySettlementPanel()
-            LegacyPage { CloudTeamPanel() }
+            CloudTeamPanel()
         } else if(tab==10) {
-            LegacyPage { XeropanPanel() }
+            XeropanPanel()
         } else if(tab==11) {
-            LegacyPage { QuizPhotoPanel(quizShare, onShareConsumed) }
+            QuizPhotoPanel(quizShare, onShareConsumed)
         } else if(tab==12) {
             TimeBankPanel { tab = 9 }
         }
@@ -829,10 +801,15 @@ class MainActivity : ComponentActivity() {
 @Composable private fun PlayingCard(card: Int?) {
     val front = card != null
     val suitRed = front && card!! / 13 in listOf(1,2)
+    val symbolColor = when {
+        !front -> FokuszAppearance.look.link
+        suitRed -> Color(0xFFC43A5D)
+        else -> Color(0xFF252338)
+    }
     Column(
         Modifier.size(width = 45.dp, height = 62.dp).clip(RoundedCornerShape(8.dp))
-            .background(if (front) Color(0xfff5f7ff) else Color(0xFF5861A8))
-            .border(1.dp, if (front) Color(0xFFDDE3F0) else Lilac, RoundedCornerShape(8.dp)),
+            .background(if (front) Color(0xfff5f7ff) else FokuszAppearance.look.selectedSurface)
+            .border(1.dp, if (front) Color(0xFFDDE3F0) else FokuszAppearance.look.controlOutline, RoundedCornerShape(8.dp)),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -840,8 +817,8 @@ class MainActivity : ComponentActivity() {
             listOf("A","2","3","4","5","6","7","8","9","10","J","Q","K")[it - 1]
         } else "✦",
             fontSize = 17.sp, fontWeight = FontWeight.ExtraBold,
-            color = if (!front) White else if (suitRed) Color(0xFFC43A5D) else Midnight)
+            color = symbolColor)
         Text(if (front) "♠♥♦♣"[card!! / 13].toString() else "✦",
-            fontSize = 17.sp, color = if (!front) White else if (suitRed) Color(0xFFC43A5D) else Midnight)
+            fontSize = 17.sp, color = symbolColor)
     }
 }

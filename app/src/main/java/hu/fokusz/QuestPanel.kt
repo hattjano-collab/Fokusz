@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
@@ -49,58 +48,27 @@ import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.util.Locale
 
-private val QBG = Color(0xFF141E32)
-private val QEDGE = Color(0xFF2B3A55)
-private val QGREEN = Color(0xFF7BE7C1)
-private val QWHITE = Color(0xFFF5F7FF)
-private val QSOFT = Color(0xFFA7B4CC)
-private val QYELLOW = Color(0xFFFFC78D)
-private val QLILAC = Color(0xFFB9AAFF)
-
+private val QEDGE get() = FokuszAppearance.look.outline
+private val QGREEN get() = FokuszAppearance.look.link
+private val QWHITE get() = FokuszAppearance.look.foreground
+private val QSOFT get() = FokuszAppearance.look.muted
+private val QYELLOW get() = FokuszAppearance.look.warning
+private val QLILAC get() = FokuszAppearance.look.success
 @Composable private fun QCard(
-    tones: List<Color> = listOf(Color(0xFF22253E), QBG),
-    content: @Composable ColumnScope.() -> Unit
-) {
-    Column(
-        Modifier.fillMaxWidth().animateContentSize().clip(RoundedCornerShape(24.dp))
-            .background(Brush.linearGradient(tones))
-            .border(1.dp, QEDGE, RoundedCornerShape(24.dp))
-            .padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(13.dp),
-        content = content
-    )
-}
+    color: Color = FokuszAppearance.look.surface,
+    content: @Composable ColumnScope.() -> Unit,
+) = FokuszCard(Modifier.animateContentSize(), color = color, content = content)
 
-@Composable private fun QPrimary(label: String, enabled: Boolean = true, onClick: () -> Unit) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = Modifier.fillMaxWidth().height(52.dp),
-        shape = RoundedCornerShape(15.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = QGREEN,
-            contentColor = Color(0xFF0C1A24), disabledContainerColor = QEDGE,
-            disabledContentColor = QSOFT)
-    ) {
-        Text(label, fontWeight = FontWeight.Bold)
-    }
-}
+@Composable private fun QPrimary(label: String, enabled: Boolean = true, onClick: () -> Unit) =
+    FokuszAction(label, Modifier.fillMaxWidth(), enabled, onClick = onClick)
 
-@Composable private fun QSecondary(label: String, enabled: Boolean = true, onClick: () -> Unit) {
-    OutlinedButton(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = Modifier.fillMaxWidth().height(46.dp),
-        shape = RoundedCornerShape(15.dp),
-        border = BorderStroke(1.dp, QEDGE),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = QWHITE,
-            disabledContentColor = QSOFT),
-    ) { Text(label, fontWeight = FontWeight.SemiBold) }
-}
+@Composable private fun QSecondary(label: String, enabled: Boolean = true, onClick: () -> Unit) =
+    FokuszAction(label, Modifier.fillMaxWidth(), enabled, primary = false, onClick = onClick)
 
 @Composable private fun StarterStatus(title: String, done: Boolean, reward: String) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-            .background(if (done) Color(0xFF1B383B) else Color(0xFF222C46))
+            .background(if (done) FokuszAppearance.look.successSurface else FokuszAppearance.look.surface)
             .padding(horizontal = 13.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -193,7 +161,7 @@ private val QLILAC = Color(0xFFB9AAFF)
                     color = QSOFT, fontSize = 12.sp)
             }
         }
-        QCard(listOf(Color(0xFF252B49),QBG)) {
+        QCard() {
             Row(verticalAlignment=Alignment.CenterVertically) {
                 Text("VÁLASSZ QUESTET",color=QGREEN,fontWeight=FontWeight.ExtraBold)
                 Spacer(Modifier.weight(1f))
@@ -231,7 +199,7 @@ private val QLILAC = Color(0xFFB9AAFF)
                         border=BorderStroke(if(chosen)2.dp else 1.dp,
                             if(chosen)QGREEN else QEDGE),
                         colors=ButtonDefaults.outlinedButtonColors(
-                            containerColor=if(chosen)Color(0xFF253F43) else Color(0xFF202C44),
+                            containerColor=if(chosen)FokuszAppearance.look.selectedSurface else FokuszAppearance.look.surface,
                             contentColor=ink)
                     ) {
                         Text((if(done && key!="extra")"✓ " else if(done)"🔒 " else "")+label,
@@ -247,7 +215,7 @@ private val QLILAC = Color(0xFFB9AAFF)
                 color=QSOFT,fontSize=12.sp)
         }
 
-        QCard(listOf(Color(0xFF1D3F43), Color(0xFF17263C))) {
+        QCard(FokuszAppearance.look.selectedSurface) {
             Row {
                 Text("✦  MAI HALADÁS", color = QGREEN, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
@@ -260,7 +228,7 @@ private val QLILAC = Color(0xFFB9AAFF)
             LinearProgressIndicator(
                 progress = { (listOf(doneChess, donePush).count { it }.toFloat() / 2f) },
                 modifier = Modifier.fillMaxWidth().height(9.dp).clip(CircleShape),
-                color = QGREEN, trackColor = Color(0xFF33525B)
+                color = QGREEN, trackColor = FokuszAppearance.look.track
             )
             Text(
                 if (doneChess && donePush) "Mindkét kezdő quest kész! Az extra questek feloldva."
@@ -270,7 +238,7 @@ private val QLILAC = Color(0xFFB9AAFF)
         }
 
         if (selectedTab=="extra" && !QuestStore.startersFinished(ctx)) {
-            QCard(listOf(Color(0xFF292B45),QBG)) {
+            QCard() {
                 Text("🔒 EXTRA QUESTEK",fontSize=23.sp,color=QWHITE,
                     fontWeight=FontWeight.Bold)
                 Text("Az extra questek a két választott kezdőfeladat után nyílnak. Válassz fent az 1. vagy 2. fülre, és haladj a saját tempódban.",
@@ -283,7 +251,7 @@ private val QLILAC = Color(0xFFB9AAFF)
         } else if ((selectedTab=="chess" && doneChess) ||
                     (selectedTab=="push" && donePush)) {
             val selectedQuest=if(selectedTab=="chess")starter0 else starter1
-            QCard(listOf(Color(0xFF1B4142),QBG)) {
+            QCard(FokuszAppearance.look.successSurface) {
                 Text("✓ ALAPQUEST TELJESÍTVE",color=QGREEN,
                     fontWeight=FontWeight.ExtraBold,fontSize=18.sp)
                 Text(selectedQuest.icon+" "+selectedQuest.title,color=QWHITE,
@@ -358,7 +326,7 @@ private val QLILAC = Color(0xFFB9AAFF)
                 }
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Box(Modifier.size(88.dp).clip(CircleShape)
-                        .background(Brush.radialGradient(listOf(Color(0xFF4B496B), Color(0xFF27293E)))),
+                        .background(Brush.radialGradient(listOf(FokuszAppearance.look.hero, FokuszAppearance.look.surface))),
                         contentAlignment = Alignment.Center) {
                         Text(quest.icon, fontSize = 43.sp)
                     }
@@ -371,7 +339,7 @@ private val QLILAC = Color(0xFFB9AAFF)
                     modifier = Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
-                        .background(Color(0xFF21334C)).padding(12.dp),
+                        .background(FokuszAppearance.look.selectedSurface).padding(12.dp),
                         horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("FELADAT", color = QSOFT,
                             fontSize = 11.sp)
@@ -383,7 +351,7 @@ private val QLILAC = Color(0xFFB9AAFF)
                         }, color = QWHITE, fontWeight = FontWeight.Bold)
                     }
                     Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
-                        .background(Color(0xFF1B3D3B)).padding(12.dp),
+                        .background(FokuszAppearance.look.successSurface).padding(12.dp),
                         horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("JUTALOM", color = QSOFT,
                             fontSize = 11.sp)
@@ -543,7 +511,7 @@ private val QLILAC = Color(0xFFB9AAFF)
             }
 
             if (p == 0) {
-                QCard(listOf(Color(0xFF272A3A), QBG)) {
+                QCard() {
                     Text("ALTERNATÍVÁK", color = QWHITE,
                         fontWeight = FontWeight.Bold,
                         fontSize = 18.sp)
@@ -596,7 +564,7 @@ private val QLILAC = Color(0xFFB9AAFF)
             }
         }
 
-        QCard(listOf(Color(0xFF1A303A), QBG)) {
+        QCard() {
             Row {
                 Text("MAI SZABÁLYOK", color = QGREEN, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))

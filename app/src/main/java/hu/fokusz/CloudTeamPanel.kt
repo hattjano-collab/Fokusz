@@ -5,7 +5,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,10 +48,10 @@ import kotlinx.coroutines.launch
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-private val CP=Color(0xFF7BE7C1)
-private val CW=Color(0xFFF2F6FF)
-private val CM=Color(0xFFB2C0D3)
-private val CG=Color(0xFFFFD18D)
+private val CP get()=FokuszAppearance.look.link
+private val CW get()=FokuszAppearance.look.foreground
+private val CM get()=FokuszAppearance.look.muted
+private val CG get()=FokuszAppearance.look.warning
 private fun teamQr(code:String):android.graphics.Bitmap?=try{
     val pixels=MultiFormatWriter().encode(code,BarcodeFormat.QR_CODE,512,512)
     val image=IntArray(512*512)
@@ -61,14 +60,8 @@ private fun teamQr(code:String):android.graphics.Bitmap?=try{
     android.graphics.Bitmap.createBitmap(image,512,512,android.graphics.Bitmap.Config.ARGB_8888)
 }catch(_:Exception){null}
 
-@Composable private fun CloudBox(title:String,body:@Composable androidx.compose.foundation.layout.ColumnScope.()->Unit){
-    Column(Modifier.fillMaxWidth().background(Color(0xFF1A2940),RoundedCornerShape(20.dp))
-        .border(1.dp,Color(0xFF33445E),RoundedCornerShape(20.dp)).padding(15.dp),
-        verticalArrangement=Arrangement.spacedBy(11.dp)){
-        Text(title,color=CP,fontSize=15.sp,fontWeight=FontWeight.ExtraBold)
-        body()
-    }
-}
+@Composable private fun CloudBox(title: String, body: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) =
+    FeatureBox(title, body)
 
 @Composable private fun BankHistoryPanel(state: CloudTeamView) {
     val context = LocalContext.current
@@ -160,7 +153,7 @@ private fun bankLines(event: CloudTeams.BankEvent): List<String> {
         while(true){if(CloudTeams.active(ctx))CloudTeams.pulse(ctx);tick++;delay(3000)}
     }
     Column(verticalArrangement=Arrangement.spacedBy(16.dp)){
-        Text("👥 CSAPATOK",color=CW,fontSize=25.sp,fontWeight=FontWeight.Black)
+        FokuszHeading("Csapatok")
         Text("QR-kódos csatlakozás távolról, mobilinternetről vagy bármely Wi-Fi-ről. Nem kell központi telefon.",
             color=CM,fontSize=12.sp)
         TeamCommunityPanel(state)
@@ -181,7 +174,7 @@ private fun bankLines(event: CloudTeams.BankEvent): List<String> {
                     busy=false;tick++
                 }},enabled=!busy&&teamName.trim().length>=3&&nickname.trim().length>=2,
                     modifier=Modifier.fillMaxWidth(),
-                    colors=ButtonDefaults.buttonColors(containerColor=CP)){
+                    colors=ButtonDefaults.buttonColors(containerColor = FokuszAppearance.look.accent, contentColor = FokuszAppearance.look.onAccent)){
                     Text("CSAPAT LÉTREHOZÁSA")
                 }
             }
@@ -313,7 +306,7 @@ private fun bankLines(event: CloudTeams.BankEvent): List<String> {
             }
             CloudBox("👤 CSAPATTAGOK · "+state.members.size){
                 for(member in state.members){
-                    Column(Modifier.fillMaxWidth().background(Color(0xFF24364D),
+                    Column(Modifier.fillMaxWidth().background(FokuszAppearance.look.selectedSurface,
                         RoundedCornerShape(12.dp)).padding(10.dp),
                         verticalArrangement=Arrangement.spacedBy(3.dp)){
                         Row(verticalAlignment=Alignment.CenterVertically){

@@ -17,7 +17,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
@@ -71,7 +70,7 @@ internal fun BackupPanel(onRestored: () -> Unit) {
     }
 
     Text("Mentsd fájlba a beállításokat, a kvízelőzményeket, a feladatokat és a személyes egyenleget.",
-        color = Color(0xFFA7B4CC), fontSize = 13.sp)
+        color = FokuszAppearance.look.muted, fontSize = 13.sp)
     Button(enabled = !busy, modifier = Modifier.fillMaxWidth(), onClick = {
         try {
             create.launch("Fokusz-mentes-${LocalDate.now()}.json")
@@ -86,8 +85,8 @@ internal fun BackupPanel(onRestored: () -> Unit) {
             message = "A telefonon nem érhető el a rendszer fájlválasztója."
         }
     }) { Text("Visszaállítás fájlból") }
-    if (busy) Text("Mentés feldolgozása…", color = Color(0xFFA7B4CC), fontSize = 12.sp)
-    if (message.isNotBlank()) Text(message, color = Color(0xFFF5F7FF), fontSize = 13.sp)
+    if (busy) Text("Mentés feldolgozása…", color = FokuszAppearance.look.muted, fontSize = 12.sp)
+    if (message.isNotBlank()) Text(message, color = FokuszAppearance.look.foreground, fontSize = 13.sp)
 
     pending?.let { snapshot ->
         val fromToday = snapshot.wallet.wallet.day == LocalDate.now()

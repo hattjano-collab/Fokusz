@@ -5,9 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Typeface
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -138,7 +136,7 @@ internal fun usageStreak(today: LocalDate, goalSeconds: Int, use: (LocalDate) ->
         Text("Megtakarított idő: ${duration(saved)}. A Fókusz a mért napokra jutó kiindulási időből vonja ki a heti használatot.")
     }
     OutlinedButton(onClick = {
-        preview = createSummaryImage(days.first().format(dayFormat), endDay.format(dayFormat),
+        preview = createSummaryImage(NativeFokuszLook(c), days.first().format(dayFormat), endDay.format(dayFormat),
             total, saved.takeIf { targetMinutes > 0 }, streak.takeIf { targetMinutes > 0 })
     }) { Text("Heti eredménykártya előnézete") }
     if (feedback.isNotBlank()) Text(feedback)
@@ -156,24 +154,29 @@ internal fun usageStreak(today: LocalDate, goalSeconds: Int, use: (LocalDate) ->
     }
 }
 
-private fun createSummaryImage(start: String, end: String, total: Int, saved: Int?, streak: Int?): Bitmap {
+private fun createSummaryImage(
+    skin: NativeFokuszLook,
+    start: String,
+    end: String,
+    total: Int,
+    saved: Int?,
+    streak: Int?,
+): Bitmap {
     val image = Bitmap.createBitmap(1000, 760, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(image)
-    canvas.drawColor(Color.rgb(11, 17, 32))
+    canvas.drawColor(skin.background)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     fun draw(text: String, y: Float, size: Float, color: Int, bold: Boolean = false) {
         paint.color = color
         paint.textSize = size
-        paint.typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+        paint.typeface = if (bold) skin.heading else skin.body
         canvas.drawText(text, 84f, y, paint)
     }
-    val mint = Color.rgb(101, 226, 200)
-    val white = Color.rgb(246, 248, 255)
-    draw("FÓKUSZ", 138f, 54f, mint, true)
-    draw("Heti képernyőidő · $start–$end", 218f, 40f, white)
-    draw(duration(total), 391f, 90f, white, true)
-    if (saved != null) draw("${duration(saved)} megtakarítva", 530f, 47f, mint, true)
-    if (streak != null) draw("$streak napos sorozat", 621f, 43f, white)
+    draw("FÓKUSZ", 138f, 54f, skin.link, true)
+    draw("Heti képernyőidő · $start–$end", 218f, 40f, skin.foreground)
+    draw(duration(total), 391f, 90f, skin.foreground, true)
+    if (saved != null) draw("${duration(saved)} megtakarítva", 530f, 47f, skin.link, true)
+    if (streak != null) draw("$streak napos sorozat", 621f, 43f, skin.foreground)
     return image
 }
 

@@ -3,12 +3,9 @@ package hu.fokusz
 import android.animation.ArgbEvaluator
 import android.animation.ValueAnimator
 import android.content.Context
-import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.RippleDrawable
 import android.os.Build
 import android.text.Editable
 import android.text.InputFilter
@@ -33,7 +30,6 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
-import kotlin.math.roundToInt
 
 internal data class SocialUnlockDraft(
     var minutes: String = "",
@@ -45,33 +41,17 @@ internal data class SocialUnlockDraft(
     fun wholeMinutes(): Int? = minutes.takeIf { text -> text.all { it in '0'..'9' } }?.toIntOrNull()
 }
 
-private const val UNLOCK_BG = 0xff0b1120.toInt()
-private const val UNLOCK_CARD = 0xff18233b.toInt()
-private const val UNLOCK_WHITE = 0xfff6f8ff.toInt()
-private const val UNLOCK_MUTED = 0xffb4c3d8.toInt()
-private const val UNLOCK_MINT = 0xff65e2c8.toInt()
-private const val UNLOCK_SELECTED = 0xff193933.toInt()
-private const val UNLOCK_OUTLINE = 0xff566782.toInt()
 private const val HOLD_MILLIS = 800L
 
-private fun View.dp(value: Int): Int = (value * resources.displayMetrics.density).roundToInt()
-
-private fun View.rounded(color: Int, border: Int = color, radius: Int = 16) =
-    GradientDrawable().apply {
-        setColor(color)
-        cornerRadius = dp(radius).toFloat()
-        setStroke(dp(1), border)
-    }
-
-private fun View.ripple(base: Int, outline: Int = base) = RippleDrawable(
-    ColorStateList.valueOf(0x24ffffff), rounded(base, outline), rounded(-1)
-)
-
-private class BlockingUnlockWindow(context: Context, private val onBack: () -> Unit) : FrameLayout(context) {
+private class BlockingUnlockWindow(
+    context: Context,
+    backgroundColor: Int,
+    private val onBack: () -> Unit,
+) : FrameLayout(context) {
     private var unregisterBack: (() -> Unit)? = null
 
     init {
-        setBackgroundColor(UNLOCK_BG)
+        setBackgroundColor(backgroundColor)
         isClickable = true
         isFocusableInTouchMode = true
     }
@@ -111,7 +91,8 @@ internal class SocialUnlockOverlay(
     private val onAlternative: () -> Unit,
     private val onFinished: () -> Unit,
 ) {
-    private val root = BlockingUnlockWindow(context) { if (!success) onExit() }
+    private val skin = NativeFokuszLook(context)
+    private val root = BlockingUnlockWindow(context, skin.background) { if (!success) onExit() }
     val view: View get() = root
     private val content = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
@@ -157,10 +138,10 @@ internal class SocialUnlockOverlay(
         }
         val title = if (expiredMinutes == null) "${app.name} feloldása"
             else "Lejárt a $expiredMinutes perc ${app.name}-időd."
-        scrollBody.addView(text(title, 24f, bold = true), vertical(10))
+        scrollBody.addView(text(title, 28f).apply { typeface = skin.heading }, vertical(10))
         if (SocialUnlockStore.jokes(context)) {
             val joke = draft.joke ?: SocialUnlockJokes.next(app.packageName, expiredMinutes).also { draft.joke = it }
-            scrollBody.addView(text(joke, 16f).apply { setTextColor(UNLOCK_MUTED) }, vertical(8))
+            scrollBody.addView(text(joke, 16f).apply { setTextColor(skin.muted) }, vertical(8))
         }
         if (expiredMinutes != null) {
             content.addView(action("Kilépek", click = onExit), vertical(8))
@@ -213,8 +194,8 @@ internal class SocialUnlockOverlay(
     private fun text(value: String, size: Float, bold: Boolean = false) = TextView(context).apply {
         text = value
         textSize = size
-        setTextColor(UNLOCK_WHITE)
-        if (bold) setTypeface(typeface, Typeface.BOLD)
+        setTextColor(skin.foreground)
+        setTypeface(skin.body, if (bold) Typeface.BOLD else Typeface.NORMAL)
     }
 
     private fun vertical(top: Int) = LinearLayout.LayoutParams(-1, -2).apply { topMargin = root.dp(top) }
@@ -222,10 +203,8 @@ internal class SocialUnlockOverlay(
     private fun action(label: String, description: String = label, primary: Boolean = false, click: () -> Unit) =
         text(label, 16f, true).apply {
             gravity = Gravity.CENTER
-            minHeight = dp(48)
+            skin.action(this, primary)
             setPadding(dp(8), dp(4), dp(8), dp(4))
-            setTextColor(if (primary) UNLOCK_BG else UNLOCK_WHITE)
-            background = if (primary) ripple(UNLOCK_MINT) else ripple(UNLOCK_CARD, UNLOCK_OUTLINE)
             contentDescription = description
             setOnClickListener { if (!success) click() }
             setOnTouchListener { v, event ->
@@ -247,12 +226,14 @@ internal class SocialUnlockOverlay(
         val field = EditText(context).apply {
             id = View.generateViewId()
             setText(draft.minutes)
-            setTextColor(UNLOCK_WHITE)
+            setTextColor(skin.foreground)
+            typeface = skin.heading
             textSize = 36f
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(13), dp(4), dp(13), dp(4))
             setSingleLine(true)
-            background = rounded(UNLOCK_CARD, UNLOCK_OUTLINE)
+            background = skin.rounded(this, skin.surface)
+            if (Build.VERSION.SDK_INT >= 29) textCursorDrawable?.setTint(skin.link)
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
             imeOptions = EditorInfo.IME_ACTION_DONE
             filters = arrayOf(InputFilter.LengthFilter(9))
@@ -280,7 +261,7 @@ internal class SocialUnlockOverlay(
             }, LinearLayout.LayoutParams(0, -2, 1f).apply { if (index != 0) marginStart = root.dp(8) })
         }
         body.addView(quick, vertical(8))
-        hint = text("", 15f).apply { setTextColor(UNLOCK_MUTED) }
+        hint = text("", 15f).apply { setTextColor(skin.muted) }
         body.addView(hint, vertical(8))
         body.addView(text("Miért szeretnéd megnyitni?", 17f, true), vertical(16))
 
@@ -291,7 +272,7 @@ internal class SocialUnlockOverlay(
             for ((index, reason) in group.withIndex()) {
                 val checkmark = text("", 15f, true).apply {
                     gravity = Gravity.END
-                    setTextColor(UNLOCK_MINT)
+                    setTextColor(skin.link)
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 }
                 val card = action("${reason.icon}  ${reason.label}") {
@@ -328,7 +309,7 @@ internal class SocialUnlockOverlay(
         }.apply { contentDescription = null }
         body.addView(approvedToggle, vertical(8))
         body.addView(action("Inkább csinálok mást", click = onAlternative), vertical(8))
-        hold = UnlockHoldButton(context, ::confirm)
+        hold = UnlockHoldButton(context, skin, ::confirm)
         content.addView(hold, vertical(12))
         field.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
@@ -348,15 +329,16 @@ internal class SocialUnlockOverlay(
             val selected = reason == draft.reason
             val changed = card.isSelected != selected
             card.isSelected = selected
-            card.background = if (selected) card.ripple(UNLOCK_SELECTED, UNLOCK_MINT) else card.ripple(UNLOCK_CARD)
+            card.background = if (selected) skin.ripple(card, skin.selected, skin.link)
+                else skin.ripple(card, skin.surface)
             mark.text = if (selected) "✓" else ""
             if (selected && changed && animate && ValueAnimator.areAnimatorsEnabled()) {
                 mark.alpha = 0f
                 mark.animate().alpha(1f).setDuration(150).start()
-                ValueAnimator.ofObject(ArgbEvaluator(), UNLOCK_CARD, UNLOCK_SELECTED).apply {
+                ValueAnimator.ofObject(ArgbEvaluator(), skin.surface, skin.selected).apply {
                     duration = 150L
                     addUpdateListener { frame ->
-                        if (card.isSelected) card.background = card.ripple(frame.animatedValue as Int, UNLOCK_MINT)
+                        if (card.isSelected) card.background = skin.ripple(card, frame.animatedValue as Int, skin.link)
                     }
                 }.start()
             } else mark.alpha = 1f
@@ -384,19 +366,23 @@ internal class SocialUnlockOverlay(
     }
 }
 
-private class UnlockHoldButton(context: Context, private val onConfirm: () -> Unit) : FrameLayout(context) {
+private class UnlockHoldButton(
+    context: Context,
+    private val skin: NativeFokuszLook,
+    private val onConfirm: () -> Unit,
+) : FrameLayout(context) {
     private val label = TextView(context).apply {
         textSize = 16f
-        typeface = Typeface.DEFAULT_BOLD
+        setTypeface(skin.body, Typeface.BOLD)
         gravity = Gravity.CENTER
         setPadding(dp(10), dp(6), dp(10), dp(6))
     }
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xff42b49e.toInt() }
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = skin.progress }
     private var progress = 0f
     private var holding = false
     private var track: ValueAnimator? = null
     private var shade: ValueAnimator? = null
-    private var currentColor = UNLOCK_CARD
+    private var currentColor = skin.surface
     private val done = Runnable {
         if (holding && isEnabled) {
             stopHold()
@@ -411,9 +397,10 @@ private class UnlockHoldButton(context: Context, private val onConfirm: () -> Un
         label.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         isFocusable = true
         isClickable = true
+        isEnabled = false
         clipToOutline = true
         setWillNotDraw(false)
-        background = rounded(currentColor)
+        background = skin.rounded(this@UnlockHoldButton, currentColor)
         accessibilityDelegate = object : View.AccessibilityDelegate() {
             override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
                 super.onInitializeAccessibilityNodeInfo(host, info)
@@ -436,24 +423,24 @@ private class UnlockHoldButton(context: Context, private val onConfirm: () -> Un
             label.text = title
             contentDescription = title
         }
-        label.setTextColor(if (enabled) UNLOCK_BG else UNLOCK_MUTED)
+        label.setTextColor(if (enabled) skin.onAccent else skin.muted)
         if (isEnabled == enabled) return
         isEnabled = enabled
         if (!enabled) stopHold()
-        val color = if (enabled) UNLOCK_MINT else UNLOCK_CARD
+        val color = if (enabled) skin.accent else skin.surface
         shade?.cancel()
         if (ValueAnimator.areAnimatorsEnabled()) {
             shade = ValueAnimator.ofObject(ArgbEvaluator(), currentColor, color).apply {
                 duration = 180L
                 addUpdateListener { frame ->
                     currentColor = frame.animatedValue as Int
-                    background = rounded(currentColor)
+                    background = skin.rounded(this@UnlockHoldButton, currentColor)
                 }
                 start()
             }
         } else {
             currentColor = color
-            background = rounded(color)
+            background = skin.rounded(this, color)
         }
     }
 

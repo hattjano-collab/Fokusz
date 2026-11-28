@@ -20,7 +20,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -60,13 +59,13 @@ internal fun CameraPermissionGate(requestOnEnter: Boolean = false, content: @Com
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("A kamera használatához engedélyezd a hozzáférést. Ha korábban letiltottad, az alkalmazás beállításaiban engedélyezheted.",
-            color = Color(0xFFA7B4CC))
+            color = FokuszAppearance.look.muted)
         Button(onClick = { request() }) { Text("Kamera engedélyezése") }
         OutlinedButton(onClick = {
             val settings = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
             settingsError = runCatching { context.startActivity(settings) }.isFailure
         }) { Text("Alkalmazásbeállítások megnyitása") }
         if (settingsError) Text("Nyisd meg a telefon beállításaiban a Fókusz alkalmazás engedélyeit.",
-            color = Color(0xFFFFC78D))
+            color = FokuszAppearance.look.warning)
     }
 }

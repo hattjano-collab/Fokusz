@@ -487,7 +487,7 @@ private fun QuizCropDialog(photo: QuizPhoto, onDismiss: () -> Unit, onSave: (Qui
                         drawRect(shade, Offset(frame.left, kept.bottom), Size(frame.width, frame.bottom - kept.bottom))
                         drawRect(shade, Offset(frame.left, kept.top), Size(kept.left - frame.left, kept.height))
                         drawRect(shade, Offset(kept.right, kept.top), Size(frame.right - kept.right, kept.height))
-                        drawRect(Color(0xFF7BE7C1), kept.topLeft, kept.size, style = Stroke(3.dp.toPx()))
+                        drawRect(FokuszAppearance.look.accent, kept.topLeft, kept.size, style = Stroke(3.dp.toPx()))
                     }
                 } ?: Text("Kép betöltése…")
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {

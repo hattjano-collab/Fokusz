@@ -18,7 +18,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -33,40 +32,39 @@ import androidx.compose.ui.unit.sp
     var running by remember(mode) { mutableStateOf(false) }
     var sessionCount by remember(mode, running) { mutableIntStateOf(0) }
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("AI-MOZGÁSEDZŐ", color = Color(0xFFF5F7FF), fontSize = 24.sp,
-            fontWeight = FontWeight.Black)
+        FokuszHeading("AI-mozgásedző")
         Text("Fekvőtámasznál elég az egyik kar. Engedd le magad 120°-ig, majd nyomd ki 145°-ig.",
-            color = Color(0xFFA7B4CC), fontSize = 13.sp)
+            color = FokuszAppearance.look.muted, fontSize = 13.sp)
         modes.chunked(2).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { (key,label) ->
                     OutlinedButton(onClick = { mode = key },
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = if (mode==key) Color(0xFF7BE7C1) else Color(0xFFA7B4CC))) {
+                            contentColor = if (mode==key) FokuszAppearance.look.link else FokuszAppearance.look.muted)) {
                         Text(label, fontSize = 11.sp)
                     }
                 }
             }
         }
         Text(if (mode == "plank") "Kitartott másodpercek: $count" else "Szabályosnak érzékelt ismétlések: $count",
-            color = Color(0xFF7BE7C1), fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            color = FokuszAppearance.look.link, fontWeight = FontWeight.Bold, fontSize = 18.sp)
         val unit = if (mode == "plank") "minden kitartott másodpercért" else "minden elfogadott ismétlésért"
         Text("+${CoachRewards.secondsPerRep(ctx, mode)} mp $unit az egyenlegplafonig.",
-            color=Color(0xFFFFC78D),fontSize=14.sp,fontWeight=FontWeight.Bold)
-        if (rewardNote.isNotBlank()) Text(rewardNote,color=Color(0xFF7BE7C1),
+            color=FokuszAppearance.look.warning,fontSize=14.sp,fontWeight=FontWeight.Bold)
+        if (rewardNote.isNotBlank()) Text(rewardNote,color=FokuszAppearance.look.link,
             fontWeight=FontWeight.Bold)
         if (!running) {
             Button(onClick = {running=true}, modifier = Modifier.fillMaxWidth().height(50.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7BE7C1),
-                    contentColor = Color(0xFF090F1F)),
+                colors = ButtonDefaults.buttonColors(containerColor = FokuszAppearance.look.accent,
+                    contentColor = FokuszAppearance.look.onAccent),
                 shape = RoundedCornerShape(14.dp)) { Text("KAMERA INDÍTÁSA") }
         } else {
             OutlinedButton(onClick = {running=false}, modifier = Modifier.fillMaxWidth()) {
                 Text("Kamera kikapcsolása")
             }
             Text(if (mode == "plank") "Ebben az edzésben: $sessionCount mp" else "Ebben az edzésben: $sessionCount ismétlés",
-                color = Color(0xFFF5F7FF), fontSize = 14.sp)
+                color = FokuszAppearance.look.foreground, fontSize = 14.sp)
             WorkoutCamera(key = "coach_$mode", session = "coach_$mode", mode = mode) {
                 val result=CoachRewards.recognized(ctx,mode)
                 count=result.count
@@ -77,8 +75,8 @@ import androidx.compose.ui.unit.sp
             }
         }
         Text("Az AI-edző külön is jutalmaz; a napi questek jutalma ettől független.",
-            color = Color(0xFFA7B4CC), fontSize = 12.sp)
+            color = FokuszAppearance.look.muted, fontSize = 12.sp)
         Text("Egyszerű 2D testhelyzet-becslés: guggolásnál és kitörésnél a térdhajlítást, planknél az egyenes, vízszintes testhelyzetet figyeli.",
-            color = Color(0xFFA7B4CC), fontSize = 12.sp)
+            color = FokuszAppearance.look.muted, fontSize = 12.sp)
     }
 }

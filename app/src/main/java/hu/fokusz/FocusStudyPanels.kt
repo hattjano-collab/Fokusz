@@ -5,6 +5,8 @@ import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -58,14 +60,19 @@ internal fun quickTasksFor(minutes: Int): List<QuickTask> =
 
 @Composable internal fun QuickTaskSuggestions() {
     var available by rememberSaveable { mutableStateOf(5) }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(5, 10, 20).forEach { minutes ->
-            FilterChip(selected = available == minutes, onClick = { available = minutes },
-                label = { Text("$minutes perc") })
-        }
-    }
+    FocusDurationChoices(listOf(5, 10, 20), available) { available = it }
     quickTasksFor(available).forEach { task ->
         Text("${task.minutes} perc · ${task.text}")
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable internal fun FocusDurationChoices(presets: List<Int>, selected: Int, onSelect: (Int) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        presets.forEach { minutes ->
+            FilterChip(selected = selected == minutes, onClick = { onSelect(minutes) },
+                label = { Text("$minutes perc") }, shape = FokuszAppearance.look.shape)
+        }
     }
 }
 
