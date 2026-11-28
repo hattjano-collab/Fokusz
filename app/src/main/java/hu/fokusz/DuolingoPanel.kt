@@ -47,7 +47,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -60,11 +59,10 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val DUO=Color(0xFF83E26C)
-private val DWHITE=Color(0xFFF6F9FF)
-private val DMUTED=Color(0xFFACB9CF)
-private val DGOLD=Color(0xFFFFD58D)
-
+private val DUO get()=FokuszAppearance.look.link
+private val DWHITE get()=FokuszAppearance.look.foreground
+private val DMUTED get()=FokuszAppearance.look.muted
+private val DGOLD get()=FokuszAppearance.look.warning
 @Composable fun DuolingoPanel() {
     val ctx=LocalContext.current
     val scope=rememberCoroutineScope()
@@ -106,20 +104,19 @@ private val DGOLD=Color(0xFFFFD58D)
             Box(Modifier.size(65.dp).graphicsLayer {
                 scaleX=flameScale; scaleY=flameScale
             }.clip(CircleShape).background(
-                Brush.radialGradient(listOf(Color(0xFF395C31),Color(0xFF213326)))),
+                Brush.radialGradient(listOf(FokuszAppearance.look.selectedSurface,FokuszAppearance.look.surface))),
                 contentAlignment=Alignment.Center) {
                 Text("🔥",fontSize=37.sp)
             }
             Column {
-                Text("DUOLINGO STREAK",color=DWHITE,fontSize=23.sp,
-                    fontWeight=FontWeight.Black)
+                FokuszHeading("Duolingo")
                 Text("Napi tanulás = extra képernyőidő",color=DMUTED,fontSize=12.sp)
             }
         }
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF214B35),
-                Color(0xFF172D3C))))
-            .border(1.dp,Color(0xFF456C59),RoundedCornerShape(24.dp))
+            .background(Brush.linearGradient(listOf(FokuszAppearance.look.hero,
+                FokuszAppearance.look.surface)))
+            .border(1.dp,FokuszAppearance.look.outline,RoundedCornerShape(24.dp))
             .padding(18.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
             Text("A NAPI JUTALMAD",color=DUO,fontSize=12.sp,fontWeight=FontWeight.Bold)
             Text("+3 perc",color=DWHITE,fontSize=39.sp,fontWeight=FontWeight.ExtraBold)
@@ -128,13 +125,13 @@ private val DGOLD=Color(0xFFFFD58D)
                 color=if(today)DUO else DMUTED,fontSize=13.sp)
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                 Column(Modifier.weight(1f).clip(RoundedCornerShape(15.dp))
-                    .background(Color(0xFF213D37)).padding(14.dp)) {
+                    .background(FokuszAppearance.look.selectedSurface).padding(14.dp)) {
                     Text("NAPOS STREAK",color=DMUTED,fontSize=11.sp)
                     Text("🔥 "+currentStreak,color=DWHITE,fontSize=23.sp,
                         fontWeight=FontWeight.Black)
                 }
                 Column(Modifier.weight(1f).clip(RoundedCornerShape(15.dp))
-                    .background(Color(0xFF213D37)).padding(14.dp)) {
+                    .background(FokuszAppearance.look.selectedSurface).padding(14.dp)) {
                     Text("MAI DUOLINGO XP",color=DMUTED,fontSize=11.sp)
                     Text(if(xp>0) xp.toString() else "—",color=DWHITE,fontSize=23.sp,
                         fontWeight=FontWeight.Black)
@@ -144,10 +141,10 @@ private val DGOLD=Color(0xFFFFD58D)
             LinearProgressIndicator(progress={if(today)1f else 0f},
                 modifier=Modifier.fillMaxWidth().height(11.dp)
                     .clip(RoundedCornerShape(10.dp)),
-                color=DUO,trackColor=Color(0xFF365345))
+                color=DUO,trackColor=FokuszAppearance.look.track)
         }
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
-            .background(Color(0xFF1A2840)).padding(16.dp).animateContentSize(),
+            .background(FokuszAppearance.look.surface).padding(16.dp).animateContentSize(),
             verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Text("🔗 PROFIL ÖSSZEKÖTÉSE",color=DUO,
                 fontWeight=FontWeight.Bold)
@@ -178,7 +175,7 @@ private val DGOLD=Color(0xFFFFD58D)
                     }
                 },enabled=!busy && user.trim().length>=2,
                     colors=ButtonDefaults.buttonColors(
-                        containerColor=DUO,contentColor=Color(0xFF0E1B1A)),
+                        containerColor=FokuszAppearance.look.accent,contentColor=FokuszAppearance.look.onAccent),
                     modifier=Modifier.fillMaxWidth()) {
                     Text(if(busy)"ELLENŐRZÉS…"else "PROFIL MENTÉSE",
                         fontWeight=FontWeight.Bold)
@@ -196,8 +193,8 @@ private val DGOLD=Color(0xFFFFD58D)
                         refreshed++
                     }
                 },enabled=!busy,modifier=Modifier.fillMaxWidth(),
-                    colors=ButtonDefaults.buttonColors(containerColor=DUO,
-                        contentColor=Color(0xFF0E1B1A))) {
+                    colors=ButtonDefaults.buttonColors(containerColor=FokuszAppearance.look.accent,
+                        contentColor=FokuszAppearance.look.onAccent)) {
                     Text(if(busy)"FRISSÍTÉS…"else "✓ MAI LECKE ELLENŐRZÉSE",
                         fontWeight=FontWeight.Bold)
                 }
@@ -218,7 +215,7 @@ private val DGOLD=Color(0xFFFFD58D)
             }
         }
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
-            .background(Color(0xFF1A2840)).padding(16.dp),
+            .background(FokuszAppearance.look.surface).padding(16.dp),
             verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Text("🔔 NAPI EMLÉKEZTETŐK",color=DUO,
                 fontWeight=FontWeight.Bold)
@@ -248,7 +245,7 @@ private val DGOLD=Color(0xFFFFD58D)
                 color=DMUTED,fontSize=11.sp)
         }
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
-            .background(Color(0xFF172538)).padding(16.dp),
+            .background(FokuszAppearance.look.surface).padding(16.dp),
             verticalArrangement=Arrangement.spacedBy(8.dp)) {
             Text("HOGYAN MŰKÖDIK?",color=DUO,fontWeight=FontWeight.Bold)
             Text("A Fókusz a nyilvános Duolingo-profil napi XP-jét vagy a napi XP-cél teljesítését keresi. Ugyanarra a napra csak egyszer ad +3 percet.",

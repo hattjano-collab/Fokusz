@@ -250,12 +250,12 @@ private fun NativeWorkoutCamera(key: String, session: String, mode: String, spee
                 retry++
             }) { Text("Újrapróbálás") }
         }
-        Text(hint, color = if (ready) Color(0xFF7BE7C1) else Color(0xFFFFC78D))
+        Text(hint, color = if (ready) FokuszAppearance.look.success else FokuszAppearance.look.warning)
         if (lastRejection.isNotBlank()) Text("Kimaradt mozdulatok: $rejected. Legutóbb: $lastRejection",
-            color = Color(0xFFFFC78D), fontSize = 13.sp)
+            color = FokuszAppearance.look.warning, fontSize = 13.sp)
         WorkoutSpeechToggle(speech, voice) { voice = it }
         if (!running && prepareDeadline == 0L && restDeadline == 0L) {
-            Text("Felkészülési idő", color = Color(0xFFF5F7FF))
+            Text("Felkészülési idő", color = FokuszAppearance.look.foreground)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(3, 5, 10).forEach { seconds ->
                     FilterChip(selected = prepareSeconds == seconds, onClick = {
@@ -270,10 +270,10 @@ private fun NativeWorkoutCamera(key: String, session: String, mode: String, spee
             }, enabled = ready && !failure) { Text("Számlálás indítása") }
         }
         if (prepareDeadline != 0L) {
-            Text("Felkészülés: $prepareLeft mp", color = Color(0xFFF5F7FF), fontWeight = FontWeight.Bold)
+            Text("Felkészülés: $prepareLeft mp", color = FokuszAppearance.look.foreground, fontWeight = FontWeight.Bold)
             OutlinedButton(onClick = { pause() }) { Text("Visszaszámlálás leállítása") }
         } else if (restDeadline != 0L) {
-            Text("Pihenő: $restLeft mp", color = Color(0xFFF5F7FF), fontWeight = FontWeight.Bold)
+            Text("Pihenő: $restLeft mp", color = FokuszAppearance.look.foreground, fontWeight = FontWeight.Bold)
             OutlinedButton(onClick = {
                 timer.clear()
                 restDeadline = 0L
@@ -281,7 +281,7 @@ private fun NativeWorkoutCamera(key: String, session: String, mode: String, spee
             }) { Text("Pihenő befejezése") }
         } else {
             if (running) OutlinedButton(onClick = { pause() }) { Text("Számlálás szüneteltetése") }
-            Text("Pihenőidő két sorozat között", color = Color(0xFFF5F7FF))
+            Text("Pihenőidő két sorozat között", color = FokuszAppearance.look.foreground)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(30, 60, 90).forEach { seconds ->
                     FilterChip(selected = restSeconds == seconds, onClick = {

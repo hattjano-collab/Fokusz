@@ -19,6 +19,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -39,15 +40,15 @@ internal enum class FokuszLook(
     val accent: Color, val onAccent: Color, val outline: Color, val hero: Color,
     val radius: Int, val border: Int, val offset: Boolean = false, val dark: Boolean = false,
 ) {
-    REBEL("rebel", "Rebel", Color(0xfff4f5dc), Color(0xffe9eacb), Color(0xff2a263b), Color(0xff67675b),
+    REBEL("rebel", "Rebel", Color(0xfff4f5dc), Color(0xffe9eacb), Color(0xff2a263b), Color(0xff59594e),
         Color(0xffd8f465), Color(0xff2a263b), Color(0xff2a263b), Color(0xffd8f465), 17, 2, offset = true),
     STUDIO("studio", "Studio", Color(0xffffffff), Color(0xfff1f4f6), Color(0xff202a37), Color(0xff606975),
         Color(0xff326fe8), Color.White, Color(0xffdce2ea), Color(0xfff1f4f6), 18, 1),
     NIGHT("night", "After Hours", Color(0xff141916), Color(0xff262e29), Color(0xfff0f2e8), Color(0xffa9b3a9),
         Color(0xffd4f56a), Color(0xff141916), Color(0xff566057), Color(0xff262e29), 12, 1, dark = true),
-    PLAY("play", "Playroom", Color(0xfff6f0fd), Color(0xffe9ddf4), Color(0xff382447), Color(0xff6a5e73),
+    PLAY("play", "Playroom", Color(0xfff6f0fd), Color(0xffe9ddf4), Color(0xff382447), Color(0xff5d4d6a),
         Color(0xfffdc86d), Color(0xff382447), Color(0xff382447), Color(0xffdfcbef), 22, 2, offset = true),
-    SAGE("sage", "Sunday", Color(0xfff6f5ef), Color(0xffe8eade), Color(0xff314339), Color(0xff63695e),
+    SAGE("sage", "Sunday", Color(0xfff6f5ef), Color(0xffe8eade), Color(0xff314339), Color(0xff5c6257),
         Color(0xff52765c), Color.White, Color(0xffd7ded1), Color(0xffe1e7d8), 24, 1);
 
     val shape get() = RoundedCornerShape(radius.dp)
@@ -55,8 +56,18 @@ internal enum class FokuszLook(
         REBEL -> Color(0xff414a1e)
         PLAY -> Color(0xff69448f)
         STUDIO -> Color(0xff2558ba)
+        SAGE -> Color(0xff385942)
         else -> accent
     }
+    val controlOutline get() = if (offset) outline else lerp(outline, foreground, .52f)
+    val selectedSurface get() = lerp(surface, accent, if (dark) .14f else .22f)
+    val track get() = lerp(surface, foreground, if (dark) .18f else .17f)
+    val success get() = if (dark) Color(0xffb4e3aa) else Color(0xff32583e)
+    val warning get() = if (dark) Color(0xffffcf91) else Color(0xff824716)
+    val danger get() = if (dark) Color(0xffffb5b9) else Color(0xff8f3339)
+    val successSurface get() = lerp(surface, success, if (dark) .12f else .10f)
+    val errorSurface get() = lerp(surface, danger, if (dark) .16f else .10f)
+
     val heading get() = when (this) {
         NIGHT -> condensed
         SAGE -> FontFamily.Serif
@@ -81,6 +92,7 @@ internal object FokuszAppearance {
     fun choose(c: Context, selected: FokuszLook) {
         FocusPrefs.setAppearance(c, selected.id)
         look = selected
+        ProgressStore.updateWidget(c)
     }
 }
 
@@ -93,11 +105,18 @@ internal object FokuszAppearance {
             primary = look.link, onPrimary = if (look.dark) look.background else Color.White,
             primaryContainer = look.accent, onPrimaryContainer = look.onAccent,
             secondary = look.link, onSecondary = if (look.dark) look.background else Color.White,
-            secondaryContainer = look.surface, onSecondaryContainer = look.foreground,
+            secondaryContainer = look.selectedSurface, onSecondaryContainer = look.foreground,
+            tertiary = look.success, onTertiary = if (look.dark) look.background else Color.White,
+            tertiaryContainer = look.successSurface, onTertiaryContainer = look.success,
             background = look.background, onBackground = look.foreground,
             surface = look.surface, onSurface = look.foreground, onSurfaceVariant = look.muted,
-            surfaceVariant = look.surface, surfaceContainer = look.surface,
-            outline = look.outline, outlineVariant = look.outline.copy(alpha = .5f)
+            surfaceVariant = look.surface, surfaceTint = look.link, surfaceContainer = look.surface,
+            surfaceContainerLowest = look.background, surfaceContainerLow = look.background, surfaceContainerHigh = look.surface,
+            surfaceContainerHighest = look.selectedSurface,
+            inverseSurface = look.foreground, inverseOnSurface = look.background, inversePrimary = look.accent,
+            error = look.danger, onError = if (look.dark) look.background else Color.White,
+            errorContainer = look.errorSurface, onErrorContainer = look.danger,
+            outline = look.controlOutline, outlineVariant = look.outline
         ),
         shapes = Shapes(small = look.shape, medium = look.shape, large = look.shape, extraLarge = look.shape),
         typography = Typography(
@@ -142,7 +161,7 @@ internal object FokuszAppearance {
         colors = ButtonDefaults.buttonColors(containerColor = look.accent, contentColor = look.onAccent)) {
         Text(label, textAlign = TextAlign.Center)
     } else OutlinedButton(onClick, sizing, enabled = enabled, shape = look.shape,
-        border = BorderStroke(look.border.dp, look.outline),
+        border = BorderStroke(look.border.dp, look.controlOutline),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = look.foreground)) {
         Text(label, textAlign = TextAlign.Center)
     }
@@ -169,9 +188,10 @@ internal fun formattedTime(seconds: Long): String {
 }
 
 @Composable internal fun LargeTime(seconds: Int, modifier: Modifier = Modifier, color: Color = FokuszAppearance.look.foreground,
-                                  centered: Boolean = false, size: Int = 58) {
+                                  centered: Boolean = false, size: Int = 58,
+                                  display: String = formattedTime(seconds.toLong())) {
     val look = FokuszAppearance.look
-    val value = formattedTime(seconds.toLong())
+    val value = display
     val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
     val preferred = when {
         value.length >= 16 -> min(size, 32)
@@ -184,17 +204,23 @@ internal fun formattedTime(seconds: Long): String {
         textAlign = if (centered) TextAlign.Center else TextAlign.Start)
 }
 
-@Composable internal fun TimeGraphic(seconds: Int) {
+@Composable internal fun TimeGraphic(
+    seconds: Int,
+    totalSeconds: Int = Store.DAILY,
+    label: String = "Saját képernyőidő",
+    countdown: Boolean = false,
+) {
     val look = FokuszAppearance.look
-    val progress = (seconds / Store.DAILY.toFloat()).coerceIn(0f, 1f)
+    val progress = (seconds / totalSeconds.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+    val display = if (countdown) clock(seconds) else formattedTime(seconds.toLong())
     if (look == FokuszLook.NIGHT) {
-        FokuszCard {
-            Text("Elérhető saját idő", color = look.muted)
-            LargeTime(seconds, size = 76)
+        Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(label, color = look.muted)
+            LargeTime(seconds, size = 76, display = display)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 repeat(15) { i ->
                     Box(Modifier.weight(1f).height(13.dp).clip(RoundedCornerShape(3.dp))
-                        .background(if (i < progress * 15) look.accent else look.outline))
+                        .background(if (i < progress * 15) look.accent else look.track))
                 }
             }
         }
@@ -262,8 +288,9 @@ internal fun formattedTime(seconds: Long): String {
             }
             Column(Modifier.padding(horizontal = if (round) 23.dp else 38.dp, vertical = if (round && scaled) 20.dp else 45.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
-                LargeTime(seconds, Modifier.fillMaxWidth(), centered = true, size = if (round && scaled) 47 else if (round) 57 else 66)
-                Text("Saját képernyőidő", color = look.muted, textAlign = TextAlign.Center,
+                LargeTime(seconds, Modifier.fillMaxWidth(), centered = true,
+                    size = if (round && scaled) 47 else if (round) 57 else 66, display = display)
+                Text(label, color = look.foreground, textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.labelLarge)
                 if (look == FokuszLook.SAGE) Spacer(Modifier.height(12.dp))
             }

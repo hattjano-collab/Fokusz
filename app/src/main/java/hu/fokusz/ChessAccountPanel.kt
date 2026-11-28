@@ -14,7 +14,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -24,11 +23,11 @@ import kotlinx.coroutines.launch
 fun ChessAccountPanel() {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    val accent = Color(0xFF7BE7C1)
+    val accent = FokuszAppearance.look.link
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("♟️ SAKKFIÓKOK", color = accent, fontWeight = FontWeight.Bold)
         Text("A Chess.com és a Lichess napi befejezett partijai összeadódnak. " +
-            "A csatlakozáshoz elég a nyilvános felhasználónév.", color = Color(0xFFA7B4CC))
+            "A csatlakozáshoz elég a nyilvános felhasználónév.", color = FokuszAppearance.look.muted)
 
         for (platform in ChessPlatform.entries) {
             var linked by remember(platform) {
@@ -40,7 +39,7 @@ fun ChessAccountPanel() {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(platform.label, color = accent, fontWeight = FontWeight.Bold)
                 if (linked != null) {
-                    Text("✓ ${linked?.username}", color = Color.White)
+                    Text("✓ ${linked?.username}", color = FokuszAppearance.look.foreground)
                     OutlinedButton(
                         onClick = {
                             if (ChessVerifier.unlink(ctx, platform)) {
@@ -79,7 +78,7 @@ fun ChessAccountPanel() {
                         modifier = Modifier.fillMaxWidth()
                     ) { Text(if (checking) "ELLENŐRZÉS…" else "${platform.label}-fiók összekötése") }
                 }
-                if (info.isNotEmpty()) Text(info, color = Color(0xFFFFC78D))
+                if (info.isNotEmpty()) Text(info, color = FokuszAppearance.look.warning)
             }
         }
     }

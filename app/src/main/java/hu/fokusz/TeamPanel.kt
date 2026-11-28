@@ -48,12 +48,11 @@ import com.google.zxing.EncodeHintType
 import com.google.zxing.MultiFormatWriter
 import kotlinx.coroutines.delay
 
-private val TC=Color(0xFF7BE7C1)
-private val TV=Color(0xFFEDF4FF)
-private val TM=Color(0xFFADC0D1)
-private val TBR=Color(0xFF334D60)
-private val TY=Color(0xFFFFD58D)
-
+private val TC get()=FokuszAppearance.look.link
+private val TV get()=FokuszAppearance.look.foreground
+private val TM get()=FokuszAppearance.look.muted
+private val TBR get()=FokuszAppearance.look.outline
+private val TY get()=FokuszAppearance.look.warning
 private fun teamQR(value:String):android.graphics.Bitmap?=try {
     val hints=mapOf(EncodeHintType.MARGIN to 2,
         EncodeHintType.CHARACTER_SET to "UTF-8")
@@ -70,7 +69,7 @@ private fun teamQR(value:String):android.graphics.Bitmap?=try {
 
 @Composable private fun TeamCard(title:String,body:@Composable androidx.compose.foundation.layout.ColumnScope.()->Unit) {
     Column(Modifier.fillMaxWidth().animateContentSize()
-        .background(Color(0xFF192A42),RoundedCornerShape(22.dp))
+        .background(FokuszAppearance.look.surface,RoundedCornerShape(22.dp))
         .border(1.dp,TBR,RoundedCornerShape(22.dp))
         .padding(17.dp),verticalArrangement=Arrangement.spacedBy(11.dp)) {
         Text(title,color=TC,fontSize=15.sp,fontWeight=FontWeight.ExtraBold)
@@ -144,8 +143,8 @@ private fun teamQR(value:String):android.graphics.Bitmap?=try {
                     else warning="Érvénytelen csapatnév."
                 },enabled=title.trim().length>=3&&nickname.trim().length>=2,
                     modifier=Modifier.fillMaxWidth(),
-                    colors=ButtonDefaults.buttonColors(containerColor=TC,
-                        contentColor=Color(0xFF0D1C26))) {
+                    colors=ButtonDefaults.buttonColors(containerColor=FokuszAppearance.look.accent,
+                        contentColor=FokuszAppearance.look.onAccent)) {
                     Text("CSAPAT LÉTREHOZÁSA",fontWeight=FontWeight.Bold)
                 }
             }
@@ -176,8 +175,8 @@ private fun teamQR(value:String):android.graphics.Bitmap?=try {
                         }
                 },enabled=nickname.trim().length>=2,
                     modifier=Modifier.fillMaxWidth(),
-                    colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFB9AAFF),
-                        contentColor=Color(0xFF121525))) {
+                    colors=ButtonDefaults.buttonColors(containerColor=FokuszAppearance.look.selectedSurface,
+                        contentColor=FokuszAppearance.look.foreground)) {
                     Text("📷  CSAPAT QR-KÓD BEOLVASÁSA")
                 }
             }
@@ -188,8 +187,8 @@ private fun teamQR(value:String):android.graphics.Bitmap?=try {
                 Text(TeamNearby.status,color=if(TeamNearby.connected)TC else TM,fontSize=12.sp)
                 if(!TeamSyncService.isRunning||!perms) {
                     Button(onClick={startSync()},modifier=Modifier.fillMaxWidth(),
-                        colors=ButtonDefaults.buttonColors(containerColor=TC,
-                            contentColor=Color(0xFF10202B))) {
+                        colors=ButtonDefaults.buttonColors(containerColor=FokuszAppearance.look.accent,
+                            contentColor=FokuszAppearance.look.onAccent)) {
                         Text("SZINKRON INDÍTÁSA")
                     }
                 } else {
@@ -243,7 +242,7 @@ private fun teamQR(value:String):android.graphics.Bitmap?=try {
             }
             TeamCard("👤 CSAPATTAGOK  •  "+teamMembers.size) {
                 teamMembers.forEach { m ->
-                    Column(Modifier.fillMaxWidth().background(Color(0xFF20344A),
+                    Column(Modifier.fillMaxWidth().background(FokuszAppearance.look.selectedSurface,
                         RoundedCornerShape(13.dp)).padding(12.dp),
                         verticalArrangement=Arrangement.spacedBy(4.dp)) {
                         Text((if(m.id==TeamStore.memberId(ctx))"★ " else "◉ ")+m.name,
@@ -294,8 +293,8 @@ private fun teamQR(value:String):android.graphics.Bitmap?=try {
                     val earned=push>=pGoal&&chess>=cGoal&&study>=sGoal
                     Button(onClick={TeamNearby.requestBoss(ctx);tick++},
                         enabled=earned,modifier=Modifier.fillMaxWidth(),
-                        colors=ButtonDefaults.buttonColors(containerColor=TC,
-                            contentColor=Color(0xFF101F2D))) {
+                        colors=ButtonDefaults.buttonColors(containerColor=FokuszAppearance.look.accent,
+                            contentColor=FokuszAppearance.look.onAccent)) {
                         Text("BOSS JUTALOM  •  +"+duration(teamMembers.size*900)+
                             " A CSAPATNAK")
                     }
@@ -318,7 +317,7 @@ private fun teamQR(value:String):android.graphics.Bitmap?=try {
                         TeamStore.leave(ctx)
                         showLeave=false;tick++
                     },modifier=Modifier.fillMaxWidth(),
-                        colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFDC7C82))) {
+                        colors=ButtonDefaults.buttonColors(containerColor=FokuszAppearance.look.errorSurface, contentColor=FokuszAppearance.look.danger)) {
                         Text(if(host)"CSAPAT TÖRLÉSE" else "KILÉPÉS")
                     }
                     OutlinedButton(onClick={showLeave=false},

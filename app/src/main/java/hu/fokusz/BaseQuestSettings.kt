@@ -20,7 +20,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -33,9 +32,9 @@ import androidx.compose.ui.unit.sp
     var second by remember { mutableIntStateOf(stored.second) }
     var expanded by remember { mutableIntStateOf(-1) }
     var result by remember { mutableStateOf("") }
-    val accent=Color(0xFF7BE7C1)
-    val white=Color(0xFFF6F8FF)
-    val soft=Color(0xFFA9B5CD)
+    val accent=FokuszAppearance.look.link
+    val white=FokuszAppearance.look.foreground
+    val soft=FokuszAppearance.look.muted
     Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
         Text("⭐ VÁLASZD KI A 2 NAPI ALAPQUESTET",color=accent,
             fontSize=14.sp,fontWeight=FontWeight.ExtraBold)
@@ -44,7 +43,7 @@ import androidx.compose.ui.unit.sp
         for(slot in 0..1) {
             val choiceId=if(slot==0)first else second
             val choice=BaseQuests.choice(choiceId)
-            Column(Modifier.fillMaxWidth().background(Color(0xFF202E46),RoundedCornerShape(16.dp))
+            Column(Modifier.fillMaxWidth().background(FokuszAppearance.look.selectedSurface,RoundedCornerShape(16.dp))
                 .padding(12.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
                 Text(if(slot==0)"1. KÖTELEZŐ ALAPQUEST" else "2. KÖTELEZŐ ALAPQUEST",
                     color=accent,fontSize=11.sp,fontWeight=FontWeight.Bold)
@@ -79,8 +78,8 @@ import androidx.compose.ui.unit.sp
             result=if(today) "✓ Mentve! Már ma ezt a két alapquestet kapod."
                 else "✓ Mentve! Mivel a napi feladatokat már elkezdted, holnaptól lép életbe."
         },modifier=Modifier.fillMaxWidth(),enabled=first!=second,
-            colors=ButtonDefaults.buttonColors(containerColor=accent,
-                contentColor=Color(0xFF101729)),
+            colors=ButtonDefaults.buttonColors(containerColor=FokuszAppearance.look.accent,
+                contentColor=FokuszAppearance.look.onAccent),
             shape=RoundedCornerShape(14.dp)) {
             Text("KÉT ALAPQUEST MENTÉSE",fontWeight=FontWeight.Bold)
         }

@@ -12,7 +12,6 @@ import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
-import android.graphics.Color
 import android.graphics.PixelFormat
 import android.os.Handler
 import android.os.IBinder
@@ -31,6 +30,7 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import java.time.LocalDate
 
@@ -545,11 +545,16 @@ class FocusService : Service() {
         coverReason = reason
         coverPreludeId = prelude?.id
         val wm = getSystemService(WINDOW_SERVICE) as WindowManager
+        val skin = NativeFokuszLook(this)
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(48, 60, 48, 60)
-            setBackgroundColor(Color.rgb(16, 22, 38))
+            setPadding(dp(24), dp(24), dp(24), dp(24))
+        }
+        val page = ScrollView(this).apply {
+            isFillViewport = true
+            setBackgroundColor(skin.background)
+            addView(panel)
         }
         val title = TextView(this).apply {
             text = when (reason) {
@@ -562,9 +567,10 @@ class FocusService : Service() {
                 CoverReason.TEAM_PENDING -> "Fókusz\nA csapat döntésére vársz"
                 CoverReason.TEAM_OFFER, CoverReason.TEAM_WAIT -> "Fókusz\nElfogyott a saját időkereted"
             }
-            textSize = 26f
+            textSize = 30f
+            typeface = skin.heading
             gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
+            setTextColor(skin.foreground)
         }
         val desc = TextView(this).apply {
             text = when (reason) {
@@ -580,9 +586,14 @@ class FocusService : Service() {
                 CoverReason.TEAM_WAIT -> "A közös idő most nem érhető el. A Fókusz újra próbálkozik."
             }
             textSize = 17f
-            setTextColor(Color.LTGRAY)
+            typeface = skin.body
+            setTextColor(skin.muted)
             gravity = Gravity.CENTER
-            setPadding(0, 30, 0, 30)
+            setPadding(0, dp(12), 0, dp(12))
+        }
+        fun addAction(action: Button, primary: Boolean = false) {
+            skin.action(action, primary)
+            panel.addView(action, LinearLayout.LayoutParams(-1, -2).apply { topMargin = panel.dp(10) })
         }
         val button = Button(this).apply {
             text = "Fókusz megnyitása"
@@ -596,7 +607,7 @@ class FocusService : Service() {
         panel.addView(title)
         panel.addView(desc)
         if (reason == CoverReason.TEAM_AUDIO && prelude != null) {
-            panel.addView(Button(this).apply {
+            addAction(Button(this).apply {
                 text = "Hangüzenet lejátszása"
                 setOnClickListener {
                     if (playingPrelude == prelude.id) return@setOnClickListener
@@ -621,24 +632,24 @@ class FocusService : Service() {
                         desc.text = "A hangüzenetet most nem sikerült lejátszani."
                     }
                 }
-            })
+            }, primary = true)
             if (TeamVoiceGate.mode(this) == 1) {
-                panel.addView(Button(this).apply {
+                addAction(Button(this).apply {
                     text = "Tovább a közös időhöz"
                     setOnClickListener { heardPrelude = prelude.id; desc.text = "A közös idő ellenőrzése…" }
                 })
             }
         }
         if (reason == CoverReason.TEAM_OFFER) {
-            panel.addView(Button(this).apply {
+            addAction(Button(this).apply {
                 text = "Kérek 5 percet a csapattól"
                 setOnClickListener {
                     teamSession.grant(CloudTeams.teamId(this@FocusService), LocalDate.now())
                     showCover(CoverReason.TEAM_WAIT)
                 }
-            })
+            }, primary = true)
         }
-        panel.addView(button)
+        addAction(button, primary = reason != CoverReason.TEAM_OFFER && reason != CoverReason.TEAM_AUDIO)
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.MATCH_PARENT,
@@ -647,7 +658,7 @@ class FocusService : Service() {
             PixelFormat.TRANSLUCENT
         )
         params.gravity = Gravity.CENTER
-        try { wm.addView(panel, params); cover = panel; coverDescription = desc; windowManager = wm }
+        try { wm.addView(page, params); cover = page; coverDescription = desc; windowManager = wm }
         catch (_: Exception) { cover = null }
     }
 

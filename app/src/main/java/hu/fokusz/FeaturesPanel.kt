@@ -2,10 +2,6 @@ package hu.fokusz
 
 import android.content.Intent
 import android.provider.Settings
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,11 +13,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Slider
@@ -39,7 +33,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -50,43 +43,27 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import java.time.format.DateTimeFormatter
 
-private val A = Color(0xFF7BE7C1)
-private val B = Color(0xFFB9AAFF)
-private val N = Color(0xFF090F1F)
-private val W = Color(0xFFF5F7FF)
-private val M = Color(0xFFA7B4CC)
-private val C = Color(0xFF273750)
+private val A get() = FokuszAppearance.look.link
+private val B get() = FokuszAppearance.look.success
+private val W get() = FokuszAppearance.look.foreground
+private val M get() = FokuszAppearance.look.muted
+private val C get() = FokuszAppearance.look.track
 
-@Composable private fun FeatureCard(title: String, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(21.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF1B2940), Color(0xFF131E31))))
-            .border(1.dp, Color(0xFF2D3D54), RoundedCornerShape(21.dp))
-            .padding(17.dp),
-        verticalArrangement = Arrangement.spacedBy(11.dp)
-    ) {
-        Text(title, color = A, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+@Composable private fun FeatureCard(
+    title: String, color: Color = FokuszAppearance.look.surface,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+) {
+    FokuszCard(color = color) {
+        Text(title, color = A, style = MaterialTheme.typography.titleLarge)
         content()
     }
 }
 
-@Composable private fun FeatureButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
-    Button(onClick = onClick, enabled = enabled,
-        modifier = Modifier.fillMaxWidth().height(47.dp),
-        shape = RoundedCornerShape(14.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = A, contentColor = N)) {
-        Text(text, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-    }
-}
+@Composable private fun FeatureButton(text: String, enabled: Boolean = true, onClick: () -> Unit) =
+    FokuszAction(text, Modifier.fillMaxWidth(), enabled, onClick = onClick)
 
-@Composable private fun SmallSecondary(text: String, enabled: Boolean = true, onClick: () -> Unit) {
-    OutlinedButton(onClick = onClick, enabled = enabled, shape = RoundedCornerShape(13.dp),
-        modifier = Modifier.fillMaxWidth().height(46.dp),
-        border = BorderStroke(1.dp,C),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = W)) {
-        Text(text, fontSize = 12.sp)
-    }
-}
+@Composable private fun SmallSecondary(text: String, enabled: Boolean = true, onClick: () -> Unit) =
+    FokuszAction(text, Modifier.fillMaxWidth(), enabled, primary = false, onClick = onClick)
 
 @Composable fun StatsPanel() {
     val ctx = LocalContext.current
@@ -98,7 +75,7 @@ private val C = Color(0xFF273750)
     val goals = ProgressStore.milestones(ctx)
     val usageMax = (recent.maxOfOrNull { it.usage } ?: 0).coerceAtLeast(1)
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("HALADÁS ÉS STATISZTIKÁK", color = W, fontSize = 22.sp, fontWeight = FontWeight.Black)
+        FokuszHeading("Haladás és statisztikák")
         FeatureCard("⭐ SZINTEK ÉS SOROZAT") {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -161,8 +138,6 @@ private val C = Color(0xFF273750)
                     Text(item.first, color = if (item.second) W else M)
                 }
             }
-            Text("Szintlépéssel új színtémák nyílnak meg a Beállításokban.",
-                color = M, fontSize = 12.sp)
         }
         ExtraStatsPanel()
     }
@@ -202,8 +177,9 @@ private val C = Color(0xFF273750)
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("MÉLYFÓKUSZ", color = W, fontSize = 24.sp, fontWeight = FontWeight.Black)
-        FeatureCard("📚 TANULÁSI BLOKK") {
+        val look = FokuszAppearance.look
+        FokuszHeading("Mélyfókusz")
+        FeatureCard("Tanulási blokk", color = if (phase == 2) look.successSurface else look.surface) {
             if (phase == 0) {
                 FocusSubjectChooser(subjects, selectedSubject, ::selectSubject) { id ->
                     subjectRevision++
@@ -222,44 +198,31 @@ private val C = Color(0xFF273750)
                     Slider(value = selectedMinutes.toFloat(), onValueChange = {
                         selectedMinutes = (kotlin.math.round(it / 5).toInt() * 5).coerceIn(15, 120)
                     }, valueRange = 15f..120f, steps = 20)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(25, 50, 90).forEach { minute ->
-                            OutlinedButton(onClick = { selectedMinutes = minute },
-                                modifier = Modifier.weight(1f), colors = ButtonDefaults.outlinedButtonColors(
-                                    contentColor = if (selectedMinutes == minute) A else M)) {
-                                Text("$minute p")
-                            }
-                        }
-                    }
+                    FocusDurationChoices(listOf(25, 50, 90), selectedMinutes) { selectedMinutes = it }
                     Text("Jutalom: +${duration(selectedMinutes * 30)} képernyőidő + XP",
                         color = A, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                     if (calendarWindow != null && calendarWindow < selectedMinutes.toLong()) {
                         Text("A következő naptári eseményed $calendarWindow perc múlva kezdődik.",
-                            color = Color(0xFFFFC78D), fontSize = 12.sp)
+                            color = FokuszAppearance.look.warning, fontSize = 12.sp)
                     }
                     if (!ready) {
                         Text("A tanuló módhoz aktív háttérvédelem kell.", color = M)
                         SmallSecondary("Védelem és engedélyek", onClick = openTimeTab)
                     } else {
-                        FeatureButton("TANULÁS INDÍTÁSA") {
+                        FeatureButton("Tanulás indítása") {
                             if (FocusPrefs.startFocus(ctx, selectedMinutes * 60, selectedSubject)) {
                                 startError = ""
                                 refresh++
                             } else startError = "A tanulási blokk előtt fejezd be a futó időzített questet."
                         }
                     }
-                    if (startError.isNotEmpty()) Text(startError, color = Color(0xFFFFC78D))
+                    if (startError.isNotEmpty()) Text(startError, color = FokuszAppearance.look.warning)
                 }
                 1 -> {
                     val paused = timer?.paused == true
-                    Text(if (left == 0) "AZ IDŐ LETELT" else if (paused) "SZÜNET" else "TANULÁS FOLYAMATBAN",
-                        color = if (paused) Color(0xFFFFC78D) else A, fontWeight = FontWeight.Bold)
-                    Text(clock(left), color = W, fontSize = 58.sp, fontWeight = FontWeight.ExtraBold,
-                        modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-                    LinearProgressIndicator(progress = {
-                        (1f - left.toFloat() / FocusPrefs.focusTarget(ctx)).coerceIn(0f, 1f)
-                    }, color = A, trackColor = C, modifier = Modifier.fillMaxWidth().height(10.dp)
-                        .clip(RoundedCornerShape(9.dp)))
+                    TimeGraphic(left, totalSeconds = FocusPrefs.focusTarget(ctx),
+                        label = if (left == 0) "Az idő letelt" else if (paused) "Szünet" else "Hátralévő idő",
+                        countdown = true)
                     if (left > 0) {
                         timer?.let {
                             val end = java.time.Instant.ofEpochMilli(it.endsAtMillis).atZone(java.time.ZoneId.systemDefault())
@@ -268,14 +231,14 @@ private val C = Color(0xFF273750)
                         }
                         val pauseUsed = timer?.pauseSecondsUsed ?: 0
                         Text("Szünetből felhasznált: $pauseUsed/300 mp", color = M, fontSize = 12.sp)
-                        SmallSecondary(if (paused) "TANULÁS FOLYTATÁSA" else "5 PERCES SZÜNETKERET",
+                        SmallSecondary(if (paused) "Tanulás folytatása" else "5 perces szünetkeret",
                             enabled = paused || pauseUsed < 300) {
                             FocusPrefs.togglePause(ctx)
                             refresh++
                         }
                         if (!ready) {
                             Text("Az időzítő tovább fut. Az appkorlátozásokhoz indítsd újra a háttérvédelmet.",
-                                color = Color(0xFFFFC78D), fontSize = 12.sp)
+                                color = FokuszAppearance.look.warning, fontSize = 12.sp)
                             SmallSecondary("Védelem és engedélyek", onClick = openTimeTab)
                         }
                     }
@@ -284,12 +247,12 @@ private val C = Color(0xFF273750)
                         FocusPrefs.saveFocusNote(ctx, note)
                     }, modifier = Modifier.fillMaxWidth(), label = { Text("Jegyzet a tanuláshoz") },
                         minLines = 2, maxLines = 5)
-                    if (left == 0) FeatureButton("TANULÁS KÉSZ – JUTALOM ÁTVÉTELE") {
+                    if (left == 0) FeatureButton("Jutalom átvétele") {
                         if (FocusPrefs.claimFocus(ctx)) refresh++
                     }
                 }
                 else -> {
-                    Text("✓ A blokk kész, a jutalmat jóváírtuk.", color = A)
+                    Text("✓ A blokk kész, a jutalmat jóváírtuk.", color = look.success, fontWeight = FontWeight.Bold)
                     if (note.isNotBlank()) {
                         Text("Jegyzet ebből a blokkból", color = W, fontWeight = FontWeight.Bold)
                         Text(note, color = W)
@@ -299,7 +262,7 @@ private val C = Color(0xFF273750)
                         FocusSubjects.saveNextStep(ctx, subjectId, nextStep)
                     }, modifier = Modifier.fillMaxWidth(), label = { Text("Hol folytatod legközelebb?") },
                         singleLine = true, supportingText = { Text("Egy mondatban. Következő indításkor ezt látod először.") })
-                    FeatureButton("ÚJ TANULÁSI BLOKK") {
+                    FeatureButton("Új tanulási blokk") {
                         FocusPrefs.clearFocus(ctx)
                         refresh++
                     }
@@ -307,10 +270,10 @@ private val C = Color(0xFF273750)
             }
         }
         if (phase != 1) {
-            FeatureCard("MENNYI IDŐD VAN?") { QuickTaskSuggestions() }
-            if (notes.isNotEmpty()) FeatureCard("JEGYZETEK") { FocusNoteHistory(notes) }
+            FeatureCard("Mennyi időd van?") { QuickTaskSuggestions() }
+            if (notes.isNotEmpty()) FeatureCard("Jegyzetek") { FocusNoteHistory(notes) }
         }
-        FeatureCard("FÓKUSZ ALATTI APPENGEDÉLYEK") {
+        FeatureCard("Fókusz alatti appengedélyek") {
             AppLimitsPanel(focus = true)
         }
     }
@@ -320,11 +283,10 @@ private val C = Color(0xFF273750)
     val ctx = LocalContext.current
     var refresh by remember { mutableIntStateOf(0) }
     var restored by remember { mutableIntStateOf(0) }
-    val currentTheme = remember(refresh) { FocusPrefs.theme(ctx) }
     val maxTime = remember(refresh) { FocusPrefs.maxBalance(ctx) }
-    val level = ProgressStore.level(ctx)
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("BEÁLLÍTÁSOK", color = W, fontSize = 23.sp, fontWeight = FontWeight.Black)
+        FokuszHeading("Beállítások")
+        ThemePicker()
         FeatureCard("⭐ NAPI ALAPQUESTEK BEÁLLÍTÁSA") {
             key(restored) { BaseQuestSettings() }
         }
@@ -384,23 +346,6 @@ private val C = Color(0xFF273750)
                 }
             } else Text("A mai vészfeloldást már elhasználtad.", color = M)
         }
-        FeatureCard("🎨 FELOLDHATÓ SZÍNTÉMÁK") {
-            for ((key,label,minLevel) in listOf(
-                Triple("menta","Menta  •  alap",1),
-                Triple("lila","Levendula  •  3. szint",3),
-                Triple("arany","Arany  •  5. szint",5)
-            )) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(label, color = if (level >= minLevel) W else M,
-                        modifier = Modifier.weight(1f))
-                    Checkbox(checked = currentTheme == key,
-                        enabled = level >= minLevel,
-                        onCheckedChange = {
-                            if (it) { FocusPrefs.setTheme(ctx,key); updateFokuszTheme(key);refresh++ }
-                        })
-                }
-            }
-        }
         FeatureCard("🔄 MEGSZAKÍTÁSVÉDELEM") {
             Text("A folyamatban lévő tanulás, quest és időbank az újraindítás után is megmarad. A rendszer engedélyével a Fókusz a háttérvédelmet is újraindíthatja.",
                 color=M,fontSize=12.sp)
@@ -416,7 +361,6 @@ private val C = Color(0xFF273750)
         FeatureCard("BIZTONSÁGI MENTÉS") {
             BackupPanel {
                 FokuszAppearance.load(ctx)
-                updateFokuszTheme(FocusPrefs.theme(ctx))
                 refresh++
                 restored++
             }

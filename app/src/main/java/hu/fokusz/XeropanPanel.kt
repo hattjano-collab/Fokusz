@@ -22,7 +22,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -79,20 +78,20 @@ object XeropanStore {
         while(true){elapsed=XeropanStore.usedSeconds(ctx);tick++;delay(5000)}
     }
     Column(verticalArrangement=Arrangement.spacedBy(16.dp)) {
-        Text("📚 XEROPAN",color=Color(0xFF7BE7C1),
+        Text("📚 XEROPAN",color=FokuszAppearance.look.link,
             fontSize=25.sp,fontWeight=FontWeight.Black)
-        Column(Modifier.fillMaxWidth().background(Color(0xFF1A2940),
+        Column(Modifier.fillMaxWidth().background(FokuszAppearance.look.surface,
             RoundedCornerShape(18.dp)).padding(16.dp),
             verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            Text("Nyelvtanulásból képernyőidő",color=Color.White,
+            Text("Nyelvtanulásból képernyőidő",color=FokuszAppearance.look.foreground,
                 fontWeight=FontWeight.Bold,fontSize=18.sp)
             Text("Napi legalább 5 perc Xeropan-használat után kapsz 5 perc személyes képernyőidőt. Ha csapatban vagy, a saját nyelvtanulási quested a csapatnak is +5 percet ad.",
-                color=Color(0xFFB2C0D3),fontSize=13.sp)
-            Text("Ma mért használat: "+duration(elapsed),color=Color(0xFF7BE7C1),
+                color=FokuszAppearance.look.muted,fontSize=13.sp)
+            Text("Ma mért használat: "+duration(elapsed),color=FokuszAppearance.look.link,
                 fontWeight=FontWeight.Bold,fontSize=18.sp)
             Text(if(XeropanStore.claimed(ctx))"✓ A mai jutalom már jóváírva."
                 else "A jutalom még nincs felvéve.",
-                color=Color(0xFFFFD18D),fontSize=13.sp)
+                color=FokuszAppearance.look.warning,fontSize=13.sp)
             OutlinedButton(onClick={XeropanStore.open(ctx)},
                 modifier=Modifier.fillMaxWidth()){Text("XEROPAN MEGNYITÁSA")}
             Button(onClick={
@@ -100,11 +99,11 @@ object XeropanStore {
                 elapsed=XeropanStore.usedSeconds(ctx);tick++
             },enabled=!XeropanStore.claimed(ctx),
                 modifier=Modifier.fillMaxWidth()){Text("MAI +5 PERC JUTALOM FELVÉTELE")}
-            if(result.isNotBlank())Text(result,color=Color(0xFFFFD18D),fontSize=12.sp)
+            if(result.isNotBlank())Text(result,color=FokuszAppearance.look.warning,fontSize=12.sp)
         }
         Text("Az ellenőrzés az Android előtér-használati idejét méri, nem a Xeropan feladatteljesítési adatait. Szükséges a Fókusz használati hozzáférése.",
-            color=Color(0xFFB2C0D3),fontSize=12.sp)
+            color=FokuszAppearance.look.muted,fontSize=12.sp)
         Text("A Duolingo külön továbbra is használható a Duolingo fülön.",
-            color=Color(0xFFB2C0D3),fontSize=12.sp)
+            color=FokuszAppearance.look.muted,fontSize=12.sp)
     }
 }

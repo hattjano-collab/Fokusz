@@ -19,7 +19,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -31,9 +30,9 @@ import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 
-private val timeAccent = Color(0xFF7BE7C1)
-private val timeMuted = Color(0xFFA7B4CC)
-private val timeDecrease = Color(0xFFFFC78D)
+private val timeAccent get() = FokuszAppearance.look.link
+private val timeMuted get() = FokuszAppearance.look.muted
+private val timeDecrease get() = FokuszAppearance.look.warning
 private val statementTime = DateTimeFormatter.ofPattern("MM.dd. HH:mm")
 
 @Composable fun ScreenTimePanel() {
@@ -64,7 +63,7 @@ private val statementTime = DateTimeFormatter.ofPattern("MM.dd. HH:mm")
             for (entry in history.take(if (expanded) 100 else 15)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Column(Modifier.weight(1f)) {
-                        Text(entry.reason, color = Color.White, fontSize = 14.sp)
+                        Text(entry.reason, color = FokuszAppearance.look.foreground, fontSize = 14.sp)
                         Text(Instant.ofEpochMilli(entry.at).atZone(ZoneId.systemDefault()).format(statementTime),
                             color = timeMuted, fontSize = 11.sp)
                     }
@@ -95,7 +94,7 @@ private val statementTime = DateTimeFormatter.ofPattern("MM.dd. HH:mm")
     for (goal in goals) key(goal.id) {
         var allocation by rememberSaveable(goal.perReward) { mutableStateOf((goal.perReward / 60).toString()) }
         Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            Text(goal.title, color = Color.White, fontWeight = FontWeight.Bold)
+            Text(goal.title, color = FokuszAppearance.look.foreground, fontWeight = FontWeight.Bold)
             Text("${duration(goal.saved)} / ${duration(goal.target)}", color = timeMuted, fontSize = 13.sp)
             LinearProgressIndicator(progress = { (goal.saved.toFloat() / goal.target).coerceIn(0f, 1f) },
                 modifier = Modifier.fillMaxWidth(), color = timeAccent)
