@@ -42,13 +42,13 @@ internal enum class FokuszLook(
 ) {
     REBEL("rebel", "Rebel", Color(0xfff4f5dc), Color(0xffe9eacb), Color(0xff2a263b), Color(0xff59594e),
         Color(0xffd8f465), Color(0xff2a263b), Color(0xff2a263b), Color(0xffd8f465), 17, 2, offset = true),
-    STUDIO("studio", "Studio", Color(0xffffffff), Color(0xfff1f4f6), Color(0xff202a37), Color(0xff606975),
+    STUDIO("studio", "Studio", Color(0xffffffff), Color(0xfff1f4f6), Color(0xff202a37), Color(0xff545e6b),
         Color(0xff326fe8), Color.White, Color(0xffdce2ea), Color(0xfff1f4f6), 18, 1),
     NIGHT("night", "After Hours", Color(0xff141916), Color(0xff262e29), Color(0xfff0f2e8), Color(0xffa9b3a9),
         Color(0xffd4f56a), Color(0xff141916), Color(0xff566057), Color(0xff262e29), 12, 1, dark = true),
     PLAY("play", "Playroom", Color(0xfff6f0fd), Color(0xffe9ddf4), Color(0xff382447), Color(0xff5d4d6a),
         Color(0xfffdc86d), Color(0xff382447), Color(0xff382447), Color(0xffdfcbef), 22, 2, offset = true),
-    SAGE("sage", "Sunday", Color(0xfff6f5ef), Color(0xffe8eade), Color(0xff314339), Color(0xff5c6257),
+    SAGE("sage", "Sunday", Color(0xfff6f5ef), Color(0xffe8eade), Color(0xff314339), Color(0xff52594e),
         Color(0xff52765c), Color.White, Color(0xffd7ded1), Color(0xffe1e7d8), 24, 1);
 
     val shape get() = RoundedCornerShape(radius.dp)
@@ -60,7 +60,7 @@ internal enum class FokuszLook(
         else -> accent
     }
     val controlOutline get() = if (offset) outline else lerp(outline, foreground, .52f)
-    val selectedSurface get() = lerp(surface, accent, if (dark) .14f else .22f)
+    val selectedSurface get() = lerp(surface, accent, .14f)
     val track get() = lerp(surface, foreground, if (dark) .18f else .17f)
     val success get() = if (dark) Color(0xffb4e3aa) else Color(0xff32583e)
     val warning get() = if (dark) Color(0xffffcf91) else Color(0xff824716)
