@@ -301,10 +301,12 @@ private val C get() = FokuszAppearance.look.track
     var restored by remember { mutableIntStateOf(0) }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         FokuszHeading("Beállítások")
-        Text("Koppints egy csoportra a kinyitásához. Minden változás azonnal mentődik és érvénybe lép.",
+        Text("Koppints egy csoportra a kinyitásához. Minden változás azonnal mentődik és érvénybe lép. Keresni a fejléc 🔍 gombjával tudsz.",
             color = M, fontSize = 13.sp)
+        SettingsOverview()
 
-        SettingsSection("Védelem és engedélyek", "Háttérfigyelés, lebegő ablakok, újraindítás", startOpen = true) {
+        SettingsGroup("Alapok")
+        SettingsSection("Védelem és engedélyek", "Háttérfigyelés, lebegő ablakok, újraindítás", icon = "🛡️") {
             ProtectionCard()
             FokuszCard {
                 var floating by remember(restored) { mutableStateOf(FocusPrefs.watchFloatingWindows(ctx)) }
@@ -328,7 +330,7 @@ private val C get() = FokuszAppearance.look.track
             }
         }
 
-        SettingsSection("Korlátozott appok", "Appnként: feloldás, saját keret, napi plafon") {
+        SettingsSection("Korlátozott appok", "Appnként: feloldás, saját keret, napi plafon", icon = "📵") {
             FokuszCard { key(restored) { AlwaysUsablePanel() } }
             FokuszCard { key(restored) { AppLimitsPanel(focus = false) } }
             FokuszCard {
@@ -337,7 +339,7 @@ private val C get() = FokuszAppearance.look.track
             }
         }
 
-        SettingsSection("Feloldás", "Gondolkodási idő, aktív feloldások, pihenőnap, vészkeret") {
+        SettingsSection("Feloldás", "Gondolkodási idő, aktív feloldások, pihenőnap, vészkeret", icon = "🔓") {
             FokuszCard {
                 var pause by remember(restored) { mutableIntStateOf(FocusPrefs.unlockPauseSeconds(ctx)) }
                 Text("Gondolkodási idő feloldás előtt", color = A, fontWeight = FontWeight.Bold)
@@ -374,7 +376,8 @@ private val C get() = FokuszAppearance.look.track
             }
         }
 
-        SettingsSection("Questek és edzés", "Napi alapquestek, sakkfiókok, kamera nélküli edzés") {
+        SettingsGroup("Feladatok és jutalmak")
+        SettingsSection("Questek és edzés", "Napi alapquestek, sakkfiókok, kamera nélküli edzés", icon = "🎯") {
             FeatureCard("Napi alapquestek") { key(restored) { BaseQuestSettings() } }
             FeatureCard("Sakkfiókok") { key(restored) { ChessAccountPanel() } }
             FokuszCard {
@@ -388,7 +391,7 @@ private val C get() = FokuszAppearance.look.track
             }
         }
 
-        SettingsSection("Időkeret és jutalmak", "Jutalomplafon, figyelmeztetés, közös idő") {
+        SettingsSection("Időkeret és jutalmak", "Jutalomplafon, figyelmeztetés, bankkamat, közös idő", icon = "⏳") {
             FokuszCard {
                 var maxTime by remember(restored) { mutableIntStateOf(FocusPrefs.maxBalance(ctx)) }
                 Text("Normál jutalmak plafonja", color = A, fontWeight = FontWeight.Bold)
@@ -444,14 +447,12 @@ private val C get() = FokuszAppearance.look.track
             }
         }
 
-        SettingsSection("Menü", "Sorrend, elrejtés, alsó sáv") {
-            FokuszCard {
-                MenuEditor(AppNav.menuRevision) { AppNav.menuRevision++ }
-            }
+        SettingsGroup("Testreszabás")
+        SettingsSection("Megjelenés", "Hat dizájn, köztük a teljesen saját", icon = "🎨") {
+            ThemePicker()
         }
 
-        SettingsSection("Megjelenés és visszajelzések", "Dizájn, rezgés, vicces üzenetek") {
-            ThemePicker()
+        SettingsSection("Értesítések és visszajelzések", "Rezgés, esti összegzés, vicces üzenetek, csempe", icon = "🔔") {
             FokuszCard {
                 var vibrations by remember(restored) { mutableStateOf(FocusPrefs.vibrations(ctx)) }
                 var jokes by remember(restored) { mutableStateOf(SocialUnlockStore.jokes(ctx)) }
@@ -475,7 +476,32 @@ private val C get() = FokuszAppearance.look.track
             }
         }
 
-        SettingsSection("Mentés és adatvédelem", "Biztonsági mentés, visszaállítás, adatkezelés") {
+        SettingsSection("Menü", "Sorrend, elrejtés, alsó sáv", icon = "☰") {
+            FokuszCard {
+                MenuEditor(AppNav.menuRevision) { AppNav.menuRevision++ }
+            }
+        }
+
+        SettingsGroup("Adatok és biztonság")
+        SettingsSection("Széf", "Opcionális: PIN-es jegyzetek, fotók, appzár", icon = "🔐") {
+            FokuszCard {
+                var vault by remember(restored) { mutableStateOf(FocusPrefs.vaultFeature(ctx)) }
+                SettingSwitch("Széf funkciók", "Bekapcsolva megjelenik a Széf menüpont: titkosított jegyzetek és fotók, valamint PIN-nel zárolható appok.", vault) {
+                    FocusPrefs.setVaultFeature(ctx, it)
+                    vault = it
+                    AppNav.menuRevision++
+                }
+                if (vault) {
+                    FokuszAction("Széf megnyitása", Modifier.fillMaxWidth()) {
+                        AppNav.openTab = MenuStore.VAULT
+                    }
+                }
+                Text("A Széf tartalma nem kerül a biztonsági mentésbe, és az app törlésekor elvész. Kikapcsoláskor a tartalma megmarad, amíg a Széfen belül nem törlöd.",
+                    color = M, fontSize = 12.sp)
+            }
+        }
+
+        SettingsSection("Mentés és adatvédelem", "Biztonsági mentés, visszaállítás, adatkezelés", icon = "💾") {
             FeatureCard("Biztonsági mentés") {
                 BackupPanel {
                     FokuszAppearance.load(ctx)

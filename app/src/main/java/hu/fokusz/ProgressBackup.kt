@@ -31,7 +31,7 @@ internal object ProgressBackup {
         "fokusz_boss_progress_v1", "fokusz_energy_v1", "fokusz_puzzles_v1")
     /** Soha nem kerül a mentésbe. */
     private val EXCLUDED = setOf("fokusz_cloud_team_v1", "fokusz_team_social_requests", "fokusz_team_social_events",
-        "fokusz_community", "fokusz_quiz_draft", "fokusz_camera")
+        "fokusz_community", "fokusz_quiz_draft", "fokusz_camera", "fokusz_vault_v1")
     private const val PREFIX = "fokusz_"
     private const val DAY_PREFIX = "fokusz_day_"
     private const val LEDGER_PREFIX = "fokusz_time_statement_"

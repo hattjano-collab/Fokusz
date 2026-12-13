@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -35,6 +36,7 @@ import kotlinx.coroutines.delay
 @Composable internal fun SettingsSection(
     title: String,
     summary: String,
+    icon: String = "",
     startOpen: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -57,6 +59,7 @@ import kotlinx.coroutines.delay
             role = Role.Button, onClick = { expanded = !expanded })
         FokuszCard(header, color = if (expanded) look.hero else look.surface) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                if (icon.isNotEmpty()) Text(icon, fontSize = 24.sp, modifier = Modifier.padding(end = 12.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(title, color = look.foreground, style = MaterialTheme.typography.titleLarge)
                     Text(summary, color = look.muted, fontSize = 13.sp)
@@ -187,5 +190,36 @@ import kotlinx.coroutines.delay
     FokuszCard {
         Text(title, color = FokuszAppearance.look.link, style = MaterialTheme.typography.titleLarge)
         content()
+    }
+}
+
+/** Beállításcsoportok közötti fejléc. */
+@Composable internal fun SettingsGroup(title: String) {
+    val look = FokuszAppearance.look
+    Text(title.uppercase(java.util.Locale.forLanguageTag("hu")), color = look.link, fontSize = 12.sp,
+        fontWeight = FontWeight.Black, letterSpacing = 1.2.sp, modifier = Modifier.padding(top = 10.dp))
+}
+
+/** Gyors áttekintés a Beállítások tetején: mi a helyzet, és egy koppintással odaugrik. */
+@Composable internal fun SettingsOverview() {
+    val ctx = LocalContext.current
+    val look = FokuszAppearance.look
+    val protectedNow = FocusService.isRunning && UsageGuard.allowed(ctx) && Settings.canDrawOverlays(ctx)
+    val backupDay = AutoBackup.lastDay(ctx)
+    FokuszCard(color = look.hero) {
+        Text("Áttekintés", color = look.foreground, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+        OverviewRow(if (protectedNow) "🛡️ Védelem aktív" else "⚠️ Védelem kikapcsolva", "Védelem és engedélyek",
+            if (protectedNow) look.foreground else look.warning)
+        OverviewRow("💾 Utolsó automatikus mentés: " + (backupDay ?: "még nincs"), "Mentés és adatvédelem", look.foreground)
+        OverviewRow("🎨 Dizájn: " + FokuszAppearance.look.label, "Megjelenés", look.foreground)
+        OverviewRow("🔐 Széf: " + if (FocusPrefs.vaultFeature(ctx)) "bekapcsolva" else "kikapcsolva", "Széf", look.foreground)
+    }
+}
+
+@Composable private fun OverviewRow(text: String, section: String, color: androidx.compose.ui.graphics.Color) {
+    Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { AppNav.pendingSection = section }
+        .padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(text, Modifier.weight(1f), color = color, fontSize = 14.sp)
+        Text("›", color = FokuszAppearance.look.link, fontSize = 20.sp, fontWeight = FontWeight.Bold)
     }
 }

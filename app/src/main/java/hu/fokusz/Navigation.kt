@@ -36,6 +36,7 @@ internal data class MenuEntry(val id: Int, val symbol: String, val title: String
 /** A menü sorrendje és láthatósága, a felhasználó által szerkeszthetően. */
 internal object MenuStore {
     const val SETTINGS = 6
+    const val VAULT = 14
     const val BOTTOM_COUNT = 4
     val all = listOf(
         MenuEntry(2, "◷", "Képernyőidő", "Egyenleg, appok feloldása, védelem"),
@@ -50,6 +51,7 @@ internal object MenuStore {
         MenuEntry(10, "📚", "Xeropan", "Nyelvgyakorlás jutalma"),
         MenuEntry(9, "👥", "Csapatok", "Közös idő, csapatbank, chat"),
         MenuEntry(0, "♠", "Gambling", "Érmedobás, kockapárbaj, blackjack"),
+        MenuEntry(VAULT, "🔐", "Széf", "PIN-es jegyzetek, fotók, appzár"),
         MenuEntry(SETTINGS, "⚙", "Beállítások", "Minden beállítás egy helyen"),
     )
     private val byId = all.associateBy { it.id }
@@ -58,10 +60,13 @@ internal object MenuStore {
 
     fun entry(id: Int): MenuEntry? = byId[id]
 
+    /** Az opcionális menüpontok csak bekapcsolva jelennek meg. */
+    private fun available(c: Context, id: Int) = id != VAULT || FocusPrefs.vaultFeature(c)
+
     fun order(c: Context): List<MenuEntry> {
         val saved = prefs(c).getString("menu_order", null)?.split(",")?.mapNotNull { it.toIntOrNull() }.orEmpty()
         val known = saved.filter { it in byId }.distinct()
-        return (known + all.map { it.id }.filter { it !in known }).map { byId.getValue(it) }
+        return (known + all.map { it.id }.filter { it !in known }).filter { available(c, it) }.map { byId.getValue(it) }
     }
 
     fun hidden(c: Context): Set<Int> = prefs(c).getString("menu_hidden", "").orEmpty().split(",")
@@ -100,11 +105,13 @@ internal object FeatureSearch {
     private const val UNLOCK = "Feloldás"
     private const val QUESTS = "Questek és edzés"
     private const val REWARDS = "Időkeret és jutalmak"
-    private const val LOOK = "Megjelenés és visszajelzések"
+    private const val LOOK = "Megjelenés"
     private const val BACKUP = "Mentés és adatvédelem"
     private const val MENU = "Menü"
+    private const val VAULT_SECTION = "Széf"
+    private const val NOTIFY = "Értesítések és visszajelzések"
 
-    val targets = MenuStore.all.map { SearchTarget(it.title, it.id, it.description) } + listOf(
+    val targets = MenuStore.all.filter { it.id != MenuStore.VAULT }.map { SearchTarget(it.title, it.id, it.description) } + listOf(
         SearchTarget("Alkalmazás feloldása", 2, "megnyitás instagram tiktok youtube idő indok"),
         SearchTarget("Célperselyek", 2, "megtakarítás cél persely"),
         SearchTarget("Időmozgások kivonata", 2, "kivonat előzmény napló jóváírás levonás"),
@@ -140,10 +147,12 @@ internal object FeatureSearch {
         SearchTarget("Időbank kamata", S, "kamat bank", REWARDS),
         SearchTarget("Közös idő automatikus használata", S, "csapat közös idő", REWARDS),
         SearchTarget("Dizájn, téma", S, "megjelenés szín sötét világos", LOOK),
-        SearchTarget("Rezgés, vicces üzenetek, esti összegzés", S, "értesítés rezgés humor", LOOK),
-        SearchTarget("Gyorsindító csempe", S, "csempe értesítési sáv", LOOK),
+        SearchTarget("Rezgés, vicces üzenetek, esti összegzés", S, "értesítés rezgés humor", NOTIFY),
+        SearchTarget("Gyorsindító csempe", S, "csempe értesítési sáv", NOTIFY),
         SearchTarget("Biztonsági mentés és visszaállítás", S, "mentés backup visszaállítás import export", BACKUP),
         SearchTarget("Menü sorrendje", S, "menü sorrend elrejtés alsó sáv", MENU),
+        SearchTarget("Széf: jegyzetek, fotók, appzár", S, "széf vault pin titkos jegyzet fotó kép appzár zárolás", VAULT_SECTION),
+        SearchTarget("Saját dizájn", S, "egyedi dizájn szín téma sötét amoled betű lekerekítés", LOOK),
     )
 
     fun normalize(text: String): String = Normalizer.normalize(text.lowercase(Locale.forLanguageTag("hu")), Normalizer.Form.NFD)
@@ -165,6 +174,8 @@ internal object AppNav {
     var pendingSection by mutableStateOf<String?>(null)
     /** Növekszik, ha a menü sorrendje vagy láthatósága változott. */
     var menuRevision by mutableStateOf(0)
+    /** Fül megnyitása a tartalomból (pl. a Beállításokból a Széfre). */
+    var openTab by mutableStateOf<Int?>(null)
 }
 
 internal val LocalPageScroll = staticCompositionLocalOf<ScrollState?> { null }

@@ -137,6 +137,8 @@ private val handsSaver = listSaver<List<Hand>, Hand>(save = { it }, restore = { 
 private val dealerSaver = listSaver<List<Int>, Int>(save = { it }, restore = { it.toList() })
 
 class MainActivity : ComponentActivity() {
+    private var appLocked by mutableStateOf(false)
+    private var stoppedAt = 0L
     private var requestedTab by mutableIntStateOf(-1)
     private var tabRequestRevision by mutableIntStateOf(0)
     private var quizShare by mutableStateOf<QuizShare?>(null)
@@ -151,11 +153,28 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        // A Fókusz PIN-zárja: 1 percnél hosszabb háttérben töltött idő után újra PIN kell.
+        val away = stoppedAt > 0L && android.os.SystemClock.elapsedRealtime() - stoppedAt > 60_000L
+        if (away) VaultSession.lock()
+        if (VaultStore.lockFokusz(this) && away) {
+            VaultSession.fokuszUnlocked = false
+            appLocked = true
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        stoppedAt = android.os.SystemClock.elapsedRealtime()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         requestedTab=intent?.getIntExtra("focus_tab",-1) ?: -1
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) quizShare = QuizShare.from(intent)
         FokuszAppearance.load(this)
+        appLocked = VaultStore.lockFokusz(this) && !VaultSession.fokuszUnlocked
         setContent {
             FokuszTheme {
                 val look = FokuszAppearance.look
@@ -168,8 +187,17 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 Surface(color = look.background, modifier = Modifier.fillMaxSize()) {
-                    FokuszApp(requestedTab, tabRequestRevision, quizShare) { received ->
-                        if (quizShare?.id == received) quizShare = null
+                    if (appLocked) {
+                        Column(Modifier.fillMaxSize().statusBarsPadding().padding(24.dp),
+                            verticalArrangement = Arrangement.Center) {
+                            PinGate("A Fókusz zárolva", "Add meg a Széf PIN-kódját.",
+                                onUnlocked = { VaultSession.fokuszUnlocked = true; appLocked = false },
+                                onForgot = { appLocked = false })
+                        }
+                    } else {
+                        FokuszApp(requestedTab, tabRequestRevision, quizShare) { received ->
+                            if (quizShare?.id == received) quizShare = null
+                        }
                     }
                 }
             }
@@ -217,7 +245,7 @@ class MainActivity : ComponentActivity() {
     val version = remember(ctx) { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }
     var tab by rememberSaveable { mutableStateOf(2) }
     // A 7-es fül a megszűnt naptár volt; régi értesítésekből a Képernyőidőre visz.
-    LaunchedEffect(openTab, openTabRevision) { if (openTab in 0..13) tab = if (openTab == 7) 2 else openTab }
+    LaunchedEffect(openTab, openTabRevision) { if (openTab in 0..14) tab = if (openTab == 7) 2 else openTab }
     LaunchedEffect(quizShare?.id) { if (quizShare != null) tab = 11 }
     var bal by remember { mutableStateOf(Store.bal(ctx)) }
     var isRunning by remember { mutableStateOf(FocusService.isRunning) }
@@ -415,6 +443,14 @@ class MainActivity : ComponentActivity() {
     val menuRevision = AppNav.menuRevision
     val menuItems = remember(menuRevision) { MenuStore.visible(ctx) }
     val bottomItems = remember(menuRevision) { MenuStore.bottomBar(ctx) }
+    val requestedFromContent = AppNav.openTab
+    LaunchedEffect(requestedFromContent) {
+        requestedFromContent?.let { id ->
+            AppNav.openTab = null
+            tab = id
+            pageScroll.scrollTo(0)
+        }
+    }
     fun go(target: SearchTarget) {
         tab = target.tab
         AppNav.pendingSection = target.section
@@ -773,6 +809,9 @@ class MainActivity : ComponentActivity() {
             QuizPhotoPanel(quizShare, onShareConsumed)
         } else if(tab==13) {
             PuzzlePanel()
+        } else if(tab==14) {
+            if (FocusPrefs.vaultFeature(ctx)) VaultPanel()
+            else Text("A Széf ki van kapcsolva (Beállítások → Széf).", color = Muted)
         } else if(tab==12) {
             TimeBankPanel { tab = 9 }
         }

@@ -66,3 +66,18 @@ A CI mostantól **kiadási (release)** APK-t készít `Fokusz-<verzió>.apk` né
   - A Chess.com nem teszi közzé a megoldott feladványokat, ezért ott nem ellenőrizhető.
   - Új választható alapquest: **„5 sakkfeladvány”**.
 - **Állandó aláírás:** elég egyetlen titok (`FOKUSZ_KEYSTORE_B64`). Az `ALAIRAS.txt` a tanúsítvány SHA-256 ujjlenyomatát is tartalmazza.
+
+## 3.9.0
+
+- **Saját dizájn** (Beállítások → Megjelenés): világos, sötét vagy AMOLED alap; 12 kiemelőszín és egyedi árnyalat; lekerekítés, keret, retró árnyék, címbetű és időkijelző (gyűrű vagy sávok). Az olvashatóságot a kiemelőszín kontrasztjának automatikus javítása biztosítja.
+- **Egyenleg a fejlécben:** a saját idő mindig látszik, koppintásra a Képernyőidő fülre visz.
+- **Széf** (opcionális, alapból kikapcsolva):
+  - Titkosított jegyzetek és fotók: Android Keystore AES-GCM, a PIN PBKDF2-vel tárolva.
+  - Appzár: a kiválasztott appok csak PIN-nel nyílnak meg, bekapcsolt háttérvédelem mellett.
+  - A Fókusz is zárolható PIN-nel.
+  - Öt hibás próbálkozás után 30 másodperc várakozás jön. Elfelejtett PIN esetén csak a Széf törlésével lehet feloldani.
+  - A Széf tartalma nem kerül a mentésbe, és az app törlésekor elvész.
+- **Beállítások:**
+  - gyors áttekintés a tetején;
+  - kategóriák (Alapok, Feladatok és jutalmak, Testreszabás, Adatok és biztonság) és ikonok;
+  - külön Megjelenés, illetve Értesítések és visszajelzések csoport.

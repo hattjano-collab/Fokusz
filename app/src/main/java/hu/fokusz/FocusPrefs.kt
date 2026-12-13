@@ -135,6 +135,10 @@ object FocusPrefs {
         sp(c).edit().putBoolean("watch_floating_windows", enabled).apply()
     }
 
+    /** Opcionális Széf menüpont (PIN-es jegyzetek, fotók, appzár). */
+    fun vaultFeature(c: Context): Boolean = sp(c).getBoolean("vault_feature", false)
+    fun setVaultFeature(c: Context, enabled: Boolean) { sp(c).edit().putBoolean("vault_feature", enabled).apply() }
+
     /** Feloldás előtti gondolkodási idő másodpercben (0 = nincs). */
     fun unlockPauseSeconds(c: Context): Int = sp(c).getInt("unlock_pause_seconds", 5).coerceIn(0, 60)
     fun setUnlockPauseSeconds(c: Context, seconds: Int) {

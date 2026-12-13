@@ -75,6 +75,9 @@ class FocusService : Service() {
     private var bannerText: TextView? = null
     private var bannerPackage = ""
     private var warnedGrant = ""
+    /** Széf appzár: a PIN-nel feloldott, még látható appok; képernyő-kikapcsoláskor törlődik. */
+    private val vaultUnlocked = mutableSetOf<String>()
+    private var vaultCoverPkg: String? = null
     private var bannerName = ""
     private var cover: View? = null
     private var coverReason: CoverReason? = null
@@ -104,7 +107,9 @@ class FocusService : Service() {
 
         override fun run() {
             val now = SystemClock.uptimeMillis()
-            val fastChecks = runCatching { SocialUnlockStore.hasSelectedApps(this@FocusService) && screenAvailable() }
+            val fastChecks = runCatching {
+                (SocialUnlockStore.hasSelectedApps(this@FocusService) || VaultStore.hasLockedApps(this@FocusService)) && screenAvailable()
+            }
                 .getOrDefault(false)
             try {
                 if (now >= nextMeterAt) {
@@ -187,6 +192,7 @@ class FocusService : Service() {
             visibleGrant = null
             heardPrelude = ""
             unlockDraft = SocialUnlockDraft()
+            vaultUnlocked.clear()
             hideCover()
             hideBanner()
             return
@@ -199,6 +205,18 @@ class FocusService : Service() {
             }
         }
         readForeground()
+        if (VaultStore.hasLockedApps(this)) {
+            val visibleNow = tracker.visiblePackages(System.currentTimeMillis())
+            vaultUnlocked.retainAll(visibleNow.toSet())
+            val locked = visibleNow.firstOrNull { VaultStore.appLockActive(this, it) && it !in vaultUnlocked }
+            if (locked != null) {
+                teamSession.clear()
+                hideBanner()
+                showVaultLock(locked)
+                return
+            }
+        }
+        if (vaultCoverPkg != null) hideCover()
         val restrictions = restrictions()
         val pkg = chooseMonitored(restrictions)
         if (pkg != monitoredPackage) {
@@ -363,7 +381,7 @@ class FocusService : Service() {
         val before = tracker.visiblePackages(System.currentTimeMillis())
         readForeground()
         val after = tracker.visiblePackages(System.currentTimeMillis())
-        if (before != after && (before + after).any { SocialUnlockStore.selected(this, it) }) refreshCover()
+        if (before != after && (before + after).any { SocialUnlockStore.selected(this, it) || VaultStore.appLockActive(this, it) }) refreshCover()
     }
 
     private fun setForeground(pkg: String) {
@@ -407,6 +425,99 @@ class FocusService : Service() {
         if (pkg.isBlank() || pkg == currentPackage || !tracker.isVisible(pkg)) return false
         floatingGrace[pkg] = SystemClock.elapsedRealtime() + FLOATING_GRACE_MS
         return true
+    }
+
+    /** Széf appzár: PIN-billentyűzet a zárolt app fölött. */
+    private fun showVaultLock(pkg: String) {
+        if (vaultCoverPkg == pkg && cover != null) return
+        hideCover()
+        val skin = NativeFokuszLook(this)
+        val app = SocialUnlockStore.app(this, pkg)
+        val entered = StringBuilder()
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(28), dp(28), dp(28), dp(28))
+        }
+        val page = ScrollView(this).apply {
+            isFillViewport = true
+            setBackgroundColor(skin.background)
+            addView(panel)
+        }
+        fun label(value: String, size: Float, color: Int) = TextView(this).apply {
+            text = value
+            textSize = size
+            gravity = Gravity.CENTER
+            setTextColor(color)
+            typeface = skin.body
+        }
+        panel.addView(label("🔒 ${app.name}", 28f, skin.foreground).apply { typeface = skin.heading })
+        panel.addView(label("Add meg a Széf PIN-kódját.", 16f, skin.muted).apply { setPadding(0, dp(8), 0, dp(14)) })
+        val dots = label("", 30f, skin.foreground).apply { letterSpacing = .3f }
+        val status = label("", 14f, skin.muted).apply { setPadding(0, dp(6), 0, dp(10)) }
+        fun refreshDots() { dots.text = if (entered.isEmpty()) "○ ○ ○ ○" else "● ".repeat(entered.length).trim() }
+        refreshDots()
+        panel.addView(dots)
+        panel.addView(status)
+        fun submit() {
+            when (val result = VaultStore.checkPin(this, entered.toString())) {
+                PinCheck.Ok -> {
+                    vaultUnlocked.add(pkg)
+                    hideCover()
+                    refreshCover()
+                    return
+                }
+                is PinCheck.Wrong -> status.text = "Hibás PIN. Még ${result.attemptsLeft} próbálkozás."
+                is PinCheck.LockedOut -> status.text = "Túl sok hibás próbálkozás. Várj ${result.seconds} mp-et."
+            }
+            entered.clear()
+            refreshDots()
+        }
+        for (row in listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("⌫", "0", "OK"))) {
+            val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            for (key in row) {
+                val button = Button(this).apply {
+                    text = key
+                    skin.action(this, primary = key == "OK")
+                    textSize = 22f
+                    setOnClickListener {
+                        when (key) {
+                            "⌫" -> if (entered.isNotEmpty()) entered.deleteCharAt(entered.lastIndex)
+                            "OK" -> { if (entered.length >= 4) submit(); return@setOnClickListener }
+                            else -> if (entered.length < 8) entered.append(key)
+                        }
+                        refreshDots()
+                    }
+                }
+                line.addView(button, LinearLayout.LayoutParams(0, dp(64), 1f).apply { setMargins(dp(5), dp(5), dp(5), dp(5)) })
+            }
+            panel.addView(line, LinearLayout.LayoutParams(-1, -2))
+        }
+        panel.addView(Button(this).apply {
+            text = "Vissza a kezdőképernyőre"
+            skin.action(this)
+            setOnClickListener {
+                hideCover()
+                runCatching { startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.OPAQUE
+        )
+        try {
+            val wm = getSystemService(WindowManager::class.java)
+            wm.addView(page, params)
+            windowManager = wm
+            cover = page
+            coverReason = null
+            vaultCoverPkg = pkg
+        } catch (_: Exception) {
+            cover = null
+            vaultCoverPkg = null
+        }
     }
 
     private fun showBanner(pkg: String, seconds: Int) {
@@ -833,6 +944,7 @@ class FocusService : Service() {
     private fun hideCover() {
         val view = cover ?: return
         cover = null
+        vaultCoverPkg = null
         coverDescription = null
         coverReason = null
         coverPreludeId = null

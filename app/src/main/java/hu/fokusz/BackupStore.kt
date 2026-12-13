@@ -58,6 +58,7 @@ internal object BackupStore {
         options["unlock_pause_seconds"] = integer(0..60)
         options["daily_summary"] = bool()
         options["auto_backup"] = bool()
+        options["vault_feature"] = bool()
         options["custom_theme"] = Field { value -> text(value, 80).also { require(CustomPalette.pattern.matches(it)) } }
         options["menu_order"] = Field { value -> text(value, 200).also { require(it.matches(Regex("[0-9,]*"))) } }
         options["menu_hidden"] = Field { value -> text(value, 200).also { require(it.matches(Regex("[0-9,]*"))) } }
