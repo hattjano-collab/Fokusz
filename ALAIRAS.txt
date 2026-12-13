@@ -1,0 +1,2 @@
+Aláírás: ideiglenes hibakereső kulcs (a FOKUSZ_KEYSTORE_B64 titok nincs beállítva)
+Signer #1 certificate SHA-256 digest: cfe498c0685e2e33598ba31afd656654517dadcb8c7ed2e26bc2ee03b4945fe0
