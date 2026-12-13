@@ -157,7 +157,8 @@ private const val MIN_MANUAL_REP_MS = 1200L
     usageOk: Boolean,
     overlayOk: Boolean,
     openTimeTab: () -> Unit,
-    openSettingsTab: () -> Unit
+    openSettingsTab: () -> Unit,
+    openPuzzles: () -> Unit = {}
 ) {
     val ctx = LocalContext.current
     var refresh by remember { mutableIntStateOf(0) }
@@ -420,6 +421,7 @@ private const val MIN_MANUAL_REP_MS = 1200L
                             QuestKind.CHESS -> quest.goal.toString() + " játszma"
                             QuestKind.PUSHUPS -> quest.goal.toString() + " fekvő"
                             QuestKind.EXERCISE -> quest.goal.toString() + (if (quest.mode=="plank") " mp plank" else " ismétlés")
+                            QuestKind.PUZZLES -> quest.goal.toString() + " feladvány"
                         }, color = QWHITE, fontWeight = FontWeight.Bold)
                     }
                     Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
@@ -489,6 +491,15 @@ private const val MIN_MANUAL_REP_MS = 1200L
                         Text("A mentett fiókok mai befejezett online játszmái együtt számítanak.",
                             color=QSOFT,fontSize=12.sp)
                     }
+                } else if (quest.kind == QuestKind.PUZZLES) {
+                    val solved = QuestStore.reps(ctx)
+                    Text("$solved / ${quest.goal} megoldott feladvány", color = QGREEN, fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                    LinearProgressIndicator(progress = { (solved.toFloat() / quest.goal).coerceIn(0f, 1f) },
+                        color = QGREEN, trackColor = QEDGE, modifier = Modifier.fillMaxWidth().height(9.dp).clip(CircleShape))
+                    QPrimary("🧩  FELADVÁNYOK MEGNYITÁSA") { openPuzzles() }
+                    Text("A quest kiválasztása után megoldott feladványok számítanak: az appban (Lichess-feladványok a szintedhez igazítva) vagy a Lichesen, összekötött fiókkal.",
+                        color = QSOFT, fontSize = 12.sp)
                 } else if (quest.kind == QuestKind.PUSHUPS || quest.kind == QuestKind.EXERCISE) {
                     val workoutDay = LocalDate.now()
                     val reps = QuestStore.reps(ctx)

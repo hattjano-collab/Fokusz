@@ -84,7 +84,8 @@ internal object BackupStore {
                 "jokes" to bool(),
                 "baselineMinutes" to integer(0..1440)
             ),
-            "fokusz_daily_starters_v1" to mapOf("choice0" to integer(0..19), "choice1" to integer(0..19)),
+            "fokusz_daily_starters_v1" to mapOf("choice0" to integer(0 until BaseQuests.choices.size),
+                "choice1" to integer(0 until BaseQuests.choices.size)),
             "fokusz_chess_v2" to accounts,
             "fokusz_focus_subjects_v1" to mapOf(
                 "subjects" to jsonRows(10_000, ::validateSubject),

@@ -398,6 +398,9 @@ object Store {
 
     data class Goal(val id: String, val title: String, val target: Int, val perReward: Int, val saved: Int)
 
+    /** A telepítés azonosítója (mentésnél és visszaállításnál az egyeztetéshez). */
+    internal fun installation(c: Context): String = sp(c).getString(INSTALLATION, null).orEmpty()
+
     /** Az időbank és a célperselyek mentése. */
     @Synchronized internal fun bankBackup(c: Context): JSONObject {
         walletBackup(c)

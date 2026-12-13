@@ -5,7 +5,7 @@ import android.os.SystemClock
 import java.security.SecureRandom
 import java.time.LocalDate
 
-enum class QuestKind { TIMED, PUSHUPS, EXERCISE, CHESS }
+enum class QuestKind { TIMED, PUSHUPS, EXERCISE, CHESS, PUZZLES }
 
 data class Quest(
     val id: Int,
@@ -325,6 +325,15 @@ object QuestStore {
         return if (n == q.goal) finish(c, q.reward, "Mozgásos feladat teljesítve: +" + duration(q.reward)) else false
     }
 
+    /** Megoldott sakkfeladvány: a "5 sakkfeladvány" alapquest haladása (az appban vagy a Lichesen). */
+    @Synchronized fun puzzleSolved(c: Context): Boolean {
+        val q = current(c) ?: return false
+        if (q.kind != QuestKind.PUZZLES || phase(c) != 0) return false
+        val n = (reps(c) + 1).coerceAtMost(q.goal)
+        if (!sp(c).edit().putInt("reps", n).commit()) return false
+        return if (n == q.goal) finish(c, q.reward, "Sakkfeladványok megoldva: +" + duration(q.reward)) else false
+    }
+
     /** Napi egyszer lecserélheted az aktív questet 15 perc egyéni feladatra. */
     @Synchronized fun useCustom(c: Context, name: String): Boolean {
         if (customUsed(c) || phase(c) != 0 || active(c) == NONE) return false
@@ -467,6 +476,7 @@ object QuestStore {
             else Store.credit(c, adjustedReward, reason)
         val completedTitle = when (q?.kind) {
             QuestKind.CHESS -> "${q.goal} sakkparti"
+            QuestKind.PUZZLES -> "${q.goal} sakkfeladvány"
             QuestKind.PUSHUPS -> "${q.goal} szabályos fekvőtámasz"
             QuestKind.EXERCISE -> when (q.mode) {
                 "squats" -> "${q.goal} guggolás"

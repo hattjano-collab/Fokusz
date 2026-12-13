@@ -46,3 +46,23 @@ A CI mostantól **kiadási (release)** APK-t készít `Fokusz-<verzió>.apk` né
   - `TimeBankStateTest`;
   - `QuestRewardsTest`: jutalomszabály, saját quest plafon, sorozatvédő.
 - Telefonon nem próbáltam ki, mert nincs eszköz ebben a környezetben.
+
+## 3.8.1 – 3.8.2
+
+- **Biztonsági mentés:**
+  - A hibás részeket kihagyja, a többit visszaállítja, és felsorolja, mi maradt ki.
+  - A fájlválasztó a Letöltések/Fokusz mappában nyílik meg.
+  - Napi automatikus mentés készül, és friss telepítéskor felajánlja a visszaállítást.
+  - Mostantól **minden Fókusz-adat** benne van, kivéve a csapattagságot (a Firebase-azonosító telepítésenként új) és az ideiglenes kameraképeket. Új telepítésre minden visszaáll; ugyanarra a telepítésre csak a haladás és a statisztika, hogy régi mentéssel ne lehessen elköltött jutalmat visszaszerezni.
+  - Az időbankból a mentés óta kivett idő ugyanarra a telepítésre visszaállításkor levonódik.
+- **Menü:** sorrend és elrejtés (Beállítások → Menü). Az első 4 látható menüpont az alsó sávban is megjelenik.
+- **Kereső:** a fejlécben és a menüben, ékezet nélkül is működik. A beállításoknál kinyitja és odagörgeti a megfelelő csoportot.
+- **Mindig használható appok:** szerkeszthető lista; a telefon Beállítások appja fix.
+- **Sakkfeladványok** (új menüpont):
+  - A feladványok a **Lichess nyilvános API-jából** jönnek (`/api/puzzle/next`), a szinthez legközelebbi nehézségi fokozattal. Az app nem gyárt saját feladványt.
+  - A szint Elo-szerűen igazodik a megoldásokhoz. Kezdéskor választható, vagy átvehető a Lichess-feladványszint.
+  - Jutalom: hibátlan megoldás +30 mp, tippel +15 mp, naponta legfeljebb 10 perc.
+  - A Lichesen megoldott feladványokat a nyilvános aktivitási API (`/api/user/{név}/activity`) alapján ugyanebből a keretből jóváírja.
+  - A Chess.com nem teszi közzé a megoldott feladványokat, ezért ott nem ellenőrizhető.
+  - Új választható alapquest: **„5 sakkfeladvány”**.
+- **Állandó aláírás:** elég egyetlen titok (`FOKUSZ_KEYSTORE_B64`). Az `ALAIRAS.txt` a tanúsítvány SHA-256 ujjlenyomatát is tartalmazza.

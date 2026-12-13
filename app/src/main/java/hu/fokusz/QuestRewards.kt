@@ -41,6 +41,7 @@ internal object QuestRewards {
         QuestKind.TIMED -> timed(goal)
         QuestKind.PUSHUPS, QuestKind.EXERCISE -> exercise(mode, goal)
         QuestKind.CHESS -> chessReward
+        QuestKind.PUZZLES -> goal * 60
     }
 
     /** Kézi számlálásnál a jutalom 3/4-e. */
@@ -90,7 +91,7 @@ internal object DailyEnergy {
             QuestKind.TIMED -> (Math.round(goal / 60.0 * level.factor).toInt() * 60).coerceIn(300, 3600)
             QuestKind.PUSHUPS, QuestKind.EXERCISE ->
                 Math.round(goal * level.factor).toInt().coerceAtLeast(if (quest.mode == "plank") 15 else 5)
-            QuestKind.CHESS -> goal
+            QuestKind.CHESS, QuestKind.PUZZLES -> goal
         }
     }
 }

@@ -217,7 +217,7 @@ class MainActivity : ComponentActivity() {
     val version = remember(ctx) { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }
     var tab by rememberSaveable { mutableStateOf(2) }
     // A 7-es fül a megszűnt naptár volt; régi értesítésekből a Képernyőidőre visz.
-    LaunchedEffect(openTab, openTabRevision) { if (openTab in 0..12) tab = if (openTab == 7) 2 else openTab }
+    LaunchedEffect(openTab, openTabRevision) { if (openTab in 0..13) tab = if (openTab == 7) 2 else openTab }
     LaunchedEffect(quizShare?.id) { if (quizShare != null) tab = 11 }
     var bal by remember { mutableStateOf(Store.bal(ctx)) }
     var isRunning by remember { mutableStateOf(FocusService.isRunning) }
@@ -726,7 +726,9 @@ class MainActivity : ComponentActivity() {
             }
             GamblingSummaryPanel(GambleStats.staked(ctx))
         } else if (tab == 1) {
-            QuestPanel(isRunning, usageOk, overlayOk, { tab = 2 }, { tab = 6 })
+            QuestPanel(isRunning, usageOk, overlayOk, { tab = 2 }, { tab = 6 }) {
+                go(SearchTarget("Sakkfeladványok", 13, ""))
+            }
         } else if (tab == 2) {
             RestoreOfferCard { go(SearchTarget("Mentés", MenuStore.SETTINGS, "", "Mentés és adatvédelem")) }
             ScreenTimeOverview(bal, isRunning && usageOk && overlayOk, { tab = 12 }, { tab = 6 })
@@ -759,6 +761,8 @@ class MainActivity : ComponentActivity() {
             XeropanPanel()
         } else if(tab==11) {
             QuizPhotoPanel(quizShare, onShareConsumed)
+        } else if(tab==13) {
+            PuzzlePanel()
         } else if(tab==12) {
             TimeBankPanel { tab = 9 }
         }

@@ -58,7 +58,9 @@ object BaseQuests {
         Choice(18,"10 perc táskarendezés","🎒",QuestKind.TIMED,600,7,
             "Pakold be a táskád, és készülj a következő napra!"),
         Choice(19,"20 perc rajzolás","🎨",QuestKind.TIMED,1200,12,
-            "Rajzolj, vázlatolj vagy készíts kreatív alkotást!")
+            "Rajzolj, vázlatolj vagy készíts kreatív alkotást!"),
+        Choice(20,"5 sakkfeladvány","🧩",QuestKind.PUZZLES,5,5,
+            "Oldj meg 5 feladványt a Sakkfeladványok menüben (a szintedhez igazítva) vagy a Lichesen.")
     )
     private val byId=choices.associateBy { it.id }
     private fun sp(c: Context)=c.getSharedPreferences("fokusz_daily_starters_v1",Context.MODE_PRIVATE)
@@ -93,6 +95,7 @@ object BaseQuests {
         QuestKind.PUSHUPS -> "+${duration(QuestRewards.exercise("pushups", 10))} / +${duration(QuestRewards.exercise("pushups", 20))}"
         QuestKind.EXERCISE -> "+" + duration(QuestRewards.exercise(item.mode, item.goal))
         QuestKind.TIMED -> "+" + duration(QuestRewards.timed(item.goal))
+        QuestKind.PUZZLES -> "+" + duration(item.goal * 60)
     }
 
     /** Mentett választás: ha a nap már elkezdődött, a következő napon lép életbe. */

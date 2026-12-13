@@ -102,7 +102,7 @@ internal fun BackupPanel(onRestored: () -> Unit) {
     }
     val openDocument = rememberLauncherForActivityResult(OpenBackupDocument()) { uri -> if (uri != null) load(uri) }
 
-    Text("A mentés tartalmazza a beállításokat, a feladatokat, a kvízeket, az XP-t, a sorozatot, a statisztikát, az időbankot és a célperselyeket.",
+    Text("A mentés minden Fókusz-adatot tartalmaz: beállítások, questek, XP, sorozat, statisztika, kivonat, feloldási előzmények, fókuszsávok, sakk, Duolingo, Xeropan, kvízek, feladványok, időbank és célperselyek. A csapattagság nem menthető (azt újra kell csatlakozni).",
         color = look.muted, fontSize = 13.sp)
 
     if (AutoBackup.supported()) {
@@ -160,7 +160,9 @@ internal fun BackupPanel(onRestored: () -> Unit) {
                     Text("Beállítások: ${snapshot.settingsCount} elem")
                     val progress = snapshot.progress
                     if (progress != null) {
-                        Text("Haladás: ${progress.xp} XP, ${progress.dayCount} nap statisztikája")
+                        Text("Adatok: ${progress.fileCount} adatcsoport, ${progress.xp} XP, ${progress.dayCount} nap statisztikája")
+                        Text("Új telepítésre minden visszaáll; ugyanerre a telepítésre csak a haladás és a statisztika.",
+                            color = look.muted, fontSize = 12.sp)
                         Text("Időbank: ${duration(progress.bankSeconds.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())} (a mentés óta kivett idő levonódik)")
                     } else {
                         Text("Haladás és időbank: nincs a mentésben (régebbi verzióval készült).")

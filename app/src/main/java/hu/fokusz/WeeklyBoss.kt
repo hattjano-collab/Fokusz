@@ -43,6 +43,7 @@ internal object BossActivities {
         QuestKind.PUSHUPS, QuestKind.EXERCISE -> quest.mode.takeIf { it in setOf("pushups", "squats", "lunges", "plank") }
         QuestKind.TIMED -> if (baseChoice != null) baseToQuest[baseChoice]?.let { "quest_$it" }
             else "quest_${quest.id}".takeIf { quest.id > 0 }
+        QuestKind.PUZZLES -> null
     }
 }
 

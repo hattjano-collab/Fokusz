@@ -9,23 +9,40 @@ import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * A biztonsági mentés "haladás" része (3.8.1-től): XP, szint, sorozat, napi statisztikák,
- * AI-edző és játékstatisztika, Boss-haladás, energiaszint, valamint az időbank és a célperselyek.
+ * A biztonsági mentés teljes adatrésze (3.8.2-től): minden "fokusz_" kezdetű adatfájl
+ * (XP, sorozat, statisztika, kivonat, feloldási előzmények, ismétlődő fókuszsávok, Duolingo,
+ * Xeropan, sakk, kvíz, feladványok, beállítások…), valamint az időbank és a célperselyek.
+ *
+ * Visszaállítás:
+ * - új telepítésre (újratelepítés, új telefon) minden visszaáll;
+ * - ugyanarra a telepítésre csak a biztonságos részek (statisztika, haladás), hogy egy régebbi
+ *   mentéssel ne lehessen az egyszer már megkapott jutalmakat újra felvenni.
+ *
+ * Kimarad: a csapattagság (a Firebase-azonosító telepítésenként új), az ideiglenes kameraképek,
+ * a pénztárca (azt a Store külön, egyeztetve állítja vissza).
  *
  * A rész egy aláírt szövegként kerül a fájlba. Az aláírás csak az alkalmi kézi szerkesztést
  * szűri ki (a kulcs az appban van), nem valódi titkosítás.
  */
 internal object ProgressBackup {
     private val KEY = "fokusz-progress-backup-v1:7f3c9a1e5b2d4c86a0e1f2d3c4b5a697".toByteArray()
-    private val FILES = listOf("fokusz_progress_v1", "fokusz_coach_v1", "fokusz_gambling_v3",
-        "fokusz_boss_progress_v1", "fokusz_energy_v1")
+    /** Ugyanarra a telepítésre is visszaállítható (nem ad vissza elköltött jutalmat). */
+    private val SAFE_SAME_INSTALL = setOf("fokusz_progress_v1", "fokusz_coach_v1", "fokusz_gambling_v3",
+        "fokusz_boss_progress_v1", "fokusz_energy_v1", "fokusz_puzzles_v1")
+    /** Soha nem kerül a mentésbe. */
+    private val EXCLUDED = setOf("fokusz_cloud_team_v1", "fokusz_team_social_requests", "fokusz_team_social_events",
+        "fokusz_community", "fokusz_quiz_draft", "fokusz_camera")
+    private const val PREFIX = "fokusz_"
     private const val DAY_PREFIX = "fokusz_day_"
+    private const val LEDGER_PREFIX = "fokusz_time_statement_"
+    private val namePattern = Regex("fokusz_[a-z0-9_.-]{1,80}")
     private const val DAYS = 180
-    private const val MAX_KEYS = 20_000
+    private const val MAX_KEYS = 200_000
     private const val MAX_TEXT = 200_000
 
-    data class Parsed(val files: Map<String, Map<String, Any>>, val bank: JSONObject?) {
+    data class Parsed(val files: Map<String, Map<String, Any>>, val bank: JSONObject?, val installation: String = "") {
         val dayCount: Int get() = files.keys.count { it.startsWith(DAY_PREFIX) }
+        val fileCount: Int get() = files.size
         val xp: Int get() = (files["fokusz_progress_v1"]?.get("xp") as? Int) ?: 0
         val bankSeconds: Long get() = bank?.let { it.optLong("ready") + it.optLong("pending") } ?: 0L
     }
@@ -38,25 +55,34 @@ internal object ProgressBackup {
 
     fun export(c: Context): JSONObject {
         val files = JSONObject()
-        for (name in FILES + dayFiles(c)) {
+        for (name in dataFiles(c)) {
             val all = c.getSharedPreferences(name, Context.MODE_PRIVATE).all
             if (all.isNotEmpty()) files.put(name, encode(all))
         }
-        val data = JSONObject().put("files", files).put("bank", Store.bankBackup(c)).toString()
+        val bank = Store.bankBackup(c)
+        val data = JSONObject().put("files", files).put("bank", bank)
+            .put("installation", bank.optString("installation")).toString()
         return JSONObject().put("data", data).put("sig", sign(data))
     }
 
-    /** Az elmúlt [DAYS] nap statisztikai fájljai, csak a ténylegesen létezők. */
-    private fun dayFiles(c: Context): List<String> {
+    /** Minden Fókusz-adatfájl; a napi fájlok közül csak az elmúlt [DAYS] nap. */
+    private fun dataFiles(c: Context): List<String> {
         val oldest = LocalDate.now().minusDays(DAYS.toLong())
         val folder = File(c.applicationInfo.dataDir, "shared_prefs")
         return folder.listFiles().orEmpty().mapNotNull { file ->
             val name = file.name.removeSuffix(".xml")
-            if (!name.startsWith(DAY_PREFIX)) return@mapNotNull null
-            val day = runCatching { LocalDate.parse(name.removePrefix(DAY_PREFIX)) }.getOrNull() ?: return@mapNotNull null
+            if (!name.startsWith(PREFIX) || name in EXCLUDED || !namePattern.matches(name)) return@mapNotNull null
+            val dayPart = when {
+                name.startsWith(DAY_PREFIX) -> name.removePrefix(DAY_PREFIX)
+                name.startsWith(LEDGER_PREFIX) -> name.removePrefix(LEDGER_PREFIX)
+                else -> return@mapNotNull name
+            }
+            val day = runCatching { LocalDate.parse(dayPart) }.getOrNull() ?: return@mapNotNull null
             name.takeIf { !day.isBefore(oldest) }
         }.sorted()
     }
+
+    private fun isDaily(name: String) = name.startsWith(DAY_PREFIX) || name.startsWith(LEDGER_PREFIX)
 
     fun parse(json: JSONObject?): ParseResult {
         if (json == null) return ParseResult.Missing
@@ -71,20 +97,21 @@ internal object ProgressBackup {
             val files = linkedMapOf<String, Map<String, Any>>()
             var keys = 0
             for (name in filesJson.keys()) {
-                require(name in FILES || (name.startsWith(DAY_PREFIX) &&
-                    runCatching { LocalDate.parse(name.removePrefix(DAY_PREFIX)) }.isSuccess))
+                require(namePattern.matches(name) && name !in EXCLUDED)
                 val values = decode(filesJson.getJSONObject(name))
                 keys += values.size
                 require(keys <= MAX_KEYS)
                 files[name] = values
             }
-            ParseResult.Ok(Parsed(files, root.optJSONObject("bank")))
+            ParseResult.Ok(Parsed(files, root.optJSONObject("bank"), root.optString("installation")))
         }.getOrElse { ParseResult.Rejected("haladás és időbank (sérült adat)") }
     }
 
     /** Visszaállítja a haladást, és ha van, az időbankot. Visszaadja az új bankösszeget. */
     fun restore(c: Context, parsed: Parsed): Long? {
+        val sameInstallation = parsed.installation.isNotEmpty() && parsed.installation == Store.installation(c)
         for ((name, values) in parsed.files) {
+            if (sameInstallation && name !in SAFE_SAME_INSTALL && !isDaily(name)) continue
             val editor = c.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear()
             for ((key, value) in values) {
                 when (value) {

@@ -70,6 +70,7 @@ import androidx.compose.ui.unit.sp
                         QuestKind.CHESS -> "Sakkfiók szükséges"
                         QuestKind.PUSHUPS,QuestKind.EXERCISE -> "Kamerával vagy kézzel számolva"
                         QuestKind.TIMED -> "Zárolt időzítő"
+                        QuestKind.PUZZLES -> "Appban vagy Lichesen"
                     },color=accent,fontSize=11.sp)
             }
         }
