@@ -83,8 +83,15 @@ internal object SocialUnlockStore {
         SocialUnlockApp(pkg, info.loadLabel(manager).toString().ifBlank { pkg }, info.loadIcon(manager))
     }.getOrNull()
 
-    fun selected(c: Context, pkg: String): Boolean = pkg in supportedPackages &&
+    /**
+     * Feloldáshoz kötött app. A 3.7-es verziótól bármelyik telepített app kijelölhető
+     * (nem csak a beépített közösségi lista), kivéve a mindig használható appokat.
+     */
+    fun selected(c: Context, pkg: String): Boolean = pkg.isNotBlank() &&
         !FocusPrefs.isEssential(c, pkg) && pkg in prefs(c).getStringSet("selected", emptySet()).orEmpty()
+
+    fun selectedPackages(c: Context): Set<String> =
+        prefs(c).getStringSet("selected", emptySet()).orEmpty().filterTo(mutableSetOf()) { selected(c, it) }
 
     fun hasSelectedApps(c: Context) = prefs(c).getStringSet("selected", emptySet()).orEmpty().isNotEmpty()
 
@@ -165,7 +172,7 @@ internal object SocialUnlockStore {
 
     @Synchronized
     fun setSelected(c: Context, pkg: String, selected: Boolean): Boolean {
-        if (pkg !in supportedPackages || FocusPrefs.isEssential(c, pkg)) return false
+        if (pkg.isBlank() || FocusPrefs.isEssential(c, pkg)) return false
         val p = prefs(c)
         val current = p.getStringSet("selected", emptySet()).orEmpty()
         val edit = p.edit().putStringSet("selected", if (selected) current + pkg else current - pkg)
@@ -179,7 +186,7 @@ internal object SocialUnlockStore {
         (minOf(prefs(c).getInt(creditKey(pkg), 0).toLong(), remainingDailySeconds(c, pkg)) / 60L).toInt()
 
     @Synchronized fun creditApproved(c: Context, requestId: String, pkg: String, seconds: Int): Boolean {
-        if (pkg !in supportedPackages || seconds !in 60..3600) return false
+        if (pkg.isBlank() || FocusPrefs.isEssential(c, pkg) || seconds !in 60..3600) return false
         val p = prefs(c)
         val receipt = "approval_$requestId"
         if (p.getBoolean(receipt, false)) return true

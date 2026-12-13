@@ -29,23 +29,23 @@ import kotlinx.coroutines.withContext
     val installed by produceState(emptyList<InstalledApp>(), ctx) {
         value = withContext(Dispatchers.IO) { installedScreenApps(ctx) }
     }
-    val managed = remember(installed, apps) {
+    var appIds by remember { mutableStateOf(emptySet<String>()) }
+    val managed = remember(installed, apps, appIds) {
         installed.filter { item ->
-            FocusPrefs.blocked(ctx, item.pkg) || SocialUsage.dailyLimitMinutes(ctx, item.pkg) > 0
+            item.pkg in appIds || FocusPrefs.blocked(ctx, item.pkg) || SocialUsage.dailyLimitMinutes(ctx, item.pkg) > 0
         }.map { found -> apps.firstOrNull { it.packageName == found.pkg } ?: SocialUnlockStore.app(ctx, found.pkg) }
     }
-    var appIds by remember { mutableStateOf(emptySet<String>()) }
     var stats by remember { mutableStateOf(0 to 0) }
     var showApps by rememberSaveable { mutableStateOf(false) }
     var feedback by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(ctx, apps) {
         while (true) {
-            appIds = apps.filter { SocialUnlockStore.selected(ctx, it.packageName) }.map { it.packageName }.toSet()
+            appIds = SocialUnlockStore.selectedPackages(ctx)
             stats = (ProgressStore.recent(ctx, 1).lastOrNull()?.usage ?: 0) to ProgressStore.streak(ctx)
             delay(1000L)
         }
     }
-    val selected = apps.filter { it.packageName in appIds }
+    val selected = (apps + managed).distinctBy { it.packageName }.filter { it.packageName in appIds }
     FokuszHeading("Képernyőidő")
     TimeGraphic(balance)
     FokuszAction("Alkalmazás feloldása", Modifier.fillMaxWidth()) { showApps = true }

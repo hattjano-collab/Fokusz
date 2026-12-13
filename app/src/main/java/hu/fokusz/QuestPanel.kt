@@ -81,6 +81,52 @@ private val QLILAC get() = FokuszAppearance.look.success
     }
 }
 
+private const val MIN_MANUAL_REP_MS = 1200L
+
+/** Kamera nélküli számlálás: ismétlésenként egy koppintás, planknél stopper. */
+@Composable private fun ManualWorkoutCounter(quest: Quest, onChange: () -> Unit) {
+    val ctx = LocalContext.current
+    var shown by rememberSaveable(quest.id) { mutableStateOf(false) }
+    var lastTap by remember(quest.id) { mutableStateOf(0L) }
+    var plankRunning by remember(quest.id) { mutableStateOf(false) }
+    var note by remember(quest.id) { mutableStateOf("") }
+    LaunchedEffect(plankRunning, quest.id) {
+        while (plankRunning) {
+            delay(1000L)
+            if (!QuestStore.manualRep(ctx, quest.id)) plankRunning = false
+            onChange()
+        }
+    }
+    if (!shown) {
+        QSecondary("Kamera nélkül számolom") { shown = true }
+        return
+    }
+    Text("KÉZI SZÁMLÁLÁS", color = QSOFT, fontWeight = FontWeight.Bold)
+    if (quest.mode == "plank") {
+        QPrimary(if (plankRunning) "Plank vége" else "Plank indítása") { plankRunning = !plankRunning }
+        Text("Indítsd el, amikor felvetted a plank tartást, és állítsd le, amikor kiengedsz. Másodpercenként számol.",
+            color = QSOFT, fontSize = 12.sp)
+    } else {
+        QPrimary("+1 ismétlés") {
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (now - lastTap < MIN_MANUAL_REP_MS) {
+                note = "Lassabban: egy szabályos ismétlés legalább 1,2 másodperc."
+            } else {
+                lastTap = now
+                note = if (QuestStore.manualRep(ctx, quest.id)) "" else "Ezt az ismétlést most nem lehetett rögzíteni."
+                onChange()
+            }
+        }
+        Text("Minden szabályos ismétlés után egyszer koppints. A kézi számlálás becsületalapú.",
+            color = QSOFT, fontSize = 12.sp)
+    }
+    if (note.isNotBlank()) Text(note, color = QYELLOW, fontSize = 12.sp)
+    QSecondary("Kézi számlálás elrejtése") {
+        plankRunning = false
+        shown = false
+    }
+}
+
 @Composable fun QuestPanel(
     serviceOn: Boolean,
     usageOk: Boolean,
@@ -421,7 +467,7 @@ private val QLILAC get() = FokuszAppearance.look.success
                     val workoutDay = LocalDate.now()
                     val reps = QuestStore.reps(ctx)
                     val remainingReps = (quest.goal - reps).coerceAtLeast(0)
-                    Text(if (quest.mode == "plank") "KAMERÁVAL SZÁMOLT MÁSODPERCEK" else "KAMERÁVAL SZÁMOLT ISMÉTLÉSEK", color = QSOFT,
+                    Text(if (quest.mode == "plank") "SZÁMOLT MÁSODPERCEK" else "SZÁMOLT ISMÉTLÉSEK", color = QSOFT,
                         fontWeight = FontWeight.Bold)
                     Text("$reps / ${quest.goal}",
                         color = QWHITE, textAlign = TextAlign.Center,
@@ -458,6 +504,9 @@ private val QLILAC get() = FokuszAppearance.look.success
                     }
                     Text("A felismert ismétlések automatikusan mentődnek. A kamerás felismerést a fényviszonyok és a kamera szöge befolyásolja.",
                         color = QSOFT, fontSize = 12.sp)
+                    if (FocusPrefs.manualWorkouts(ctx)) {
+                        ManualWorkoutCounter(quest) { update() }
+                    }
                 } else {
                     if (p == 0) {
                         Text("A feladat ideje alatt a figyelt közösségi appok nem használhatók. A visszaszámlálást az aktív háttérvédelem futtatja.",

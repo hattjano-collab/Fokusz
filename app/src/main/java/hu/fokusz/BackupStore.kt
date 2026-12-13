@@ -42,6 +42,8 @@ internal object BackupStore {
         val options = packages.associate { "blocked_$it" to bool() }.toMutableMap()
         options["maximum_seconds"] = integer(1800..21600)
         options["auto_restart"] = bool()
+        options["watch_floating_windows"] = bool()
+        options["manual_workouts"] = bool()
         options["appearance.theme_id"] = Field { value ->
             text(value, 16).also { require(it in setOf("rebel", "studio", "night", "play", "sage")) }
         }
@@ -57,8 +59,8 @@ internal object BackupStore {
             "fokusz_social_use_v1" to limits,
             SocialUnlockStore.PREFS to mapOf(
                 "selected" to Field({ JSONArray(it as Set<*>) }) { value ->
-                    val packages = SocialUnlockStore.supportedPackages
-                    stringSet(value as JSONArray, packages.size, packages::contains)
+                    // 3.7-től bármelyik app kijelölhető feloldásra, ezért csak a csomagnév formáját ellenőrizzük.
+                    stringSet(value as JSONArray, 500) { it.matches(packageName) }
                 },
                 "jokes" to bool(),
                 "baselineMinutes" to integer(0..1440)

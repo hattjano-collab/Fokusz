@@ -316,8 +316,5 @@ internal fun formattedTime(seconds: Long): String {
                 if (selected) Text("✓ Kiválasztva", color = look.muted, style = MaterialTheme.typography.labelMedium)
             }
         }
-        FokuszAction("Dizájn váltása", Modifier.fillMaxWidth(), primary = false) {
-            FokuszAppearance.choose(c, FokuszLook.entries[(active.ordinal + 1) % FokuszLook.entries.size])
-        }
     }
 }

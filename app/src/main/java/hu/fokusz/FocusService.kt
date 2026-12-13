@@ -50,6 +50,8 @@ class FocusService : Service() {
         private const val METER_INTERVAL_MS = 1000L
         private const val FOREGROUND_POLL_INTERVAL_MS = 250L
         private const val FLOATING_GRACE_MS = 15_000L
+        /** UsageEvents.Event.ACTIVITY_DESTROYED (rejtett API-konstans, értéke 24). */
+        private const val ACTIVITY_DESTROYED_EVENT = 24
         private var running: FocusService? = null
 
         /** Az előtérfigyelés legutóbbi állapota a Beállítások diagnosztikai részéhez. */
@@ -320,7 +322,7 @@ class FocusService : Service() {
                 UsageEvents.Event.ACTIVITY_RESUMED -> ForegroundTracker.Kind.RESUMED
                 UsageEvents.Event.ACTIVITY_PAUSED -> ForegroundTracker.Kind.PAUSED
                 UsageEvents.Event.ACTIVITY_STOPPED -> ForegroundTracker.Kind.STOPPED
-                UsageEvents.Event.ACTIVITY_DESTROYED -> ForegroundTracker.Kind.DESTROYED
+                ACTIVITY_DESTROYED_EVENT -> ForegroundTracker.Kind.DESTROYED
                 UsageEvents.Event.DEVICE_SHUTDOWN, UsageEvents.Event.DEVICE_STARTUP -> ForegroundTracker.Kind.RESET
                 else -> continue
             }

@@ -185,7 +185,7 @@ object QuestStore {
     }
 
     private fun setActive(c: Context, item: String) {
-        sp(c).edit().putString("active", item).putInt("phase", 0)
+        sp(c).edit().putString("active", item).putInt("phase", 0).putBoolean("manualUsed", false)
             .putInt("reps", 0).putLong("elapsed", 0L).putLong("last", 0L)
             .putString("result", "").commit()
     }
@@ -296,7 +296,21 @@ object QuestStore {
         return finish(c, q.reward, q.goal.toString() + " sakkparti ellenőrizve: +" + duration(q.reward))
     }
 
-    /** Fekvő és extra fekvő quest: csak a kamerás mozgásfelismerés hívhatja. */
+    /**
+     * Kamera nélküli, kézi számlálás (a Beállításokban kikapcsolható). Igaz, ha az ismétlést
+     * elfogadtuk. A jutalom ugyanaz, a kivonatban "kamera nélkül" megjegyzéssel jelenik meg.
+     */
+    @Synchronized fun manualRep(c: Context, id: Int): Boolean {
+        if (!FocusPrefs.manualWorkouts(c)) return false
+        val q = current(c) ?: return false
+        if (q.id != id || (q.kind != QuestKind.PUSHUPS && q.kind != QuestKind.EXERCISE) || phase(c) != 0) return false
+        val before = reps(c)
+        if (!sp(c).edit().putBoolean("manualUsed", true).commit()) return false
+        rep(c, id)
+        return reps(c) > before
+    }
+
+    /** Edzős quest egy ismétlése: a kamerás felismerés vagy a kézi számlálás hívja. */
     @Synchronized fun rep(c: Context, id: Int): Boolean {
         val q = current(c) ?: return false
         if (q.id != id || (q.kind != QuestKind.PUSHUPS && q.kind != QuestKind.EXERCISE) || phase(c) != 0) return false
@@ -442,7 +456,9 @@ object QuestStore {
             sp(c).getInt(if (a == CHESS) "base0" else "base1", -1) in setOf(5, 6, 8, 9, 10)
         val statsType = if (q?.kind == QuestKind.TIMED && (q.id in studyIds || studyStarter)) "STUDY"
             else if (q?.kind == QuestKind.TIMED) "OTHER" else q?.kind?.name ?: "OTHER"
-        val reason = q?.title?.let { "Questjutalom: $it" } ?: "Questjutalom"
+        val manual = sp(c).getBoolean("manualUsed", false) &&
+            q?.kind in setOf(QuestKind.PUSHUPS, QuestKind.EXERCISE)
+        val reason = (q?.title?.let { "Questjutalom: $it" } ?: "Questjutalom") + if (manual) " (kamera nélkül)" else ""
         val credited = if (statsType == "STUDY") Store.addStudyReward(c, adjustedReward, reason)
             else Store.credit(c, adjustedReward, reason)
         val completedTitle = when (q?.kind) {
