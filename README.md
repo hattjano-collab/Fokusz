@@ -14,3 +14,7 @@ A lebegő vagy osztott ablakban futó korlátozott appok is fogyasztják az idő
 ## 3.8
 
 Naptár nélkül, egységes jutalmakkal (időzített feladat = idő 3/4-e), aktivitáshoz kötött bankkamattal, napi energiaszinttel, sorozatvédővel, gondolkodási idővel a feloldás előtt, esti összegzéssel és gyorscsempével. Telepítési útmutató (Play Protect) és a döntések: [docs/FOKUSZ_3.8.md](docs/FOKUSZ_3.8.md).
+
+## 3.10.0
+
+- Telefonszéf a Fókuszmódban: a telefon helyét a kamera jelöli ki, és ha tanulás közben kiveszed, hang és rezgés jelez. Ha végig a helyén marad, bónusz jár. Részletek: [docs/FOKUSZ_3.8.md](docs/FOKUSZ_3.8.md).

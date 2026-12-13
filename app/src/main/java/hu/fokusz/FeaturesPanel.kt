@@ -214,6 +214,7 @@ private val C get() = FokuszAppearance.look.track
                         FeatureButton("Tanulás indítása") {
                             if (FocusPrefs.startFocus(ctx, selectedMinutes * 60, selectedSubject)) {
                                 startError = ""
+                                if (PhoneVaultStore.autoPark(ctx) && PhoneVaultStore.place(ctx) != null) PhoneVaultUi.requestParking = true
                                 refresh++
                             } else startError = "A tanulási blokk előtt fejezd be a futó időzített questet."
                         }
@@ -275,7 +276,8 @@ private val C get() = FokuszAppearance.look.track
                     if (FocusPrefs.focusTarget(ctx) == FocusPrefs.STARTER_SECONDS && ready) {
                         FeatureButton("Belelendültem: folytatom 25 percig") {
                             FocusPrefs.clearFocus(ctx)
-                            FocusPrefs.startFocus(ctx, 1500, selectedSubject)
+                            if (FocusPrefs.startFocus(ctx, 1500, selectedSubject) && PhoneVaultStore.autoPark(ctx) &&
+                                PhoneVaultStore.place(ctx) != null) PhoneVaultUi.requestParking = true
                             refresh++
                         }
                     }
@@ -286,6 +288,7 @@ private val C get() = FokuszAppearance.look.track
                 }
             }
         }
+        PhoneVaultCard(phase)
         if (phase != 1) {
             FeatureCard("Mennyi időd van?") { QuickTaskSuggestions() }
             if (notes.isNotEmpty()) FeatureCard("Jegyzetek") { FocusNoteHistory(notes) }
@@ -483,16 +486,16 @@ private val C get() = FokuszAppearance.look.track
         }
 
         SettingsGroup("Adatok és biztonság")
-        SettingsSection("Széf", "Opcionális: PIN-es jegyzetek, fotók, appzár", icon = "🔐") {
+        SettingsSection("Privát széf", "Opcionális: PIN-es jegyzetek, fotók, appzár", icon = "🔐") {
             FokuszCard {
                 var vault by remember(restored) { mutableStateOf(FocusPrefs.vaultFeature(ctx)) }
-                SettingSwitch("Széf funkciók", "Bekapcsolva megjelenik a Széf menüpont: titkosított jegyzetek és fotók, valamint PIN-nel zárolható appok.", vault) {
+                SettingSwitch("Privát széf", "A telefon leparkolása (Telefonszéf) a Fókuszmódban van. Ez külön, opcionális funkció: bekapcsolva megjelenik a Privát széf menüpont: titkosított jegyzetek és fotók, valamint PIN-nel zárolható appok.", vault) {
                     FocusPrefs.setVaultFeature(ctx, it)
                     vault = it
                     AppNav.menuRevision++
                 }
                 if (vault) {
-                    FokuszAction("Széf megnyitása", Modifier.fillMaxWidth()) {
+                    FokuszAction("Privát széf megnyitása", Modifier.fillMaxWidth()) {
                         AppNav.openTab = MenuStore.VAULT
                     }
                 }

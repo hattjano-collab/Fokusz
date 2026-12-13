@@ -212,7 +212,7 @@ import kotlinx.coroutines.delay
             if (protectedNow) look.foreground else look.warning)
         OverviewRow("💾 Utolsó automatikus mentés: " + (backupDay ?: "még nincs"), "Mentés és adatvédelem", look.foreground)
         OverviewRow("🎨 Dizájn: " + FokuszAppearance.look.label, "Megjelenés", look.foreground)
-        OverviewRow("🔐 Széf: " + if (FocusPrefs.vaultFeature(ctx)) "bekapcsolva" else "kikapcsolva", "Széf", look.foreground)
+        OverviewRow("🔐 Privát széf: " + if (FocusPrefs.vaultFeature(ctx)) "bekapcsolva" else "kikapcsolva", "Privát széf", look.foreground)
     }
 }
 

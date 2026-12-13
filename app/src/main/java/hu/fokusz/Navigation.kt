@@ -51,7 +51,7 @@ internal object MenuStore {
         MenuEntry(10, "📚", "Xeropan", "Nyelvgyakorlás jutalma"),
         MenuEntry(9, "👥", "Csapatok", "Közös idő, csapatbank, chat"),
         MenuEntry(0, "♠", "Gambling", "Érmedobás, kockapárbaj, blackjack"),
-        MenuEntry(VAULT, "🔐", "Széf", "PIN-es jegyzetek, fotók, appzár"),
+        MenuEntry(VAULT, "🔐", "Privát széf", "PIN-es jegyzetek, fotók, appzár"),
         MenuEntry(SETTINGS, "⚙", "Beállítások", "Minden beállítás egy helyen"),
     )
     private val byId = all.associateBy { it.id }
@@ -108,7 +108,7 @@ internal object FeatureSearch {
     private const val LOOK = "Megjelenés"
     private const val BACKUP = "Mentés és adatvédelem"
     private const val MENU = "Menü"
-    private const val VAULT_SECTION = "Széf"
+    private const val VAULT_SECTION = "Privát széf"
     private const val NOTIFY = "Értesítések és visszajelzések"
 
     val targets = MenuStore.all.filter { it.id != MenuStore.VAULT }.map { SearchTarget(it.title, it.id, it.description) } + listOf(
@@ -125,6 +125,7 @@ internal object FeatureSearch {
         SearchTarget("Mérföldkövek, sorozatvédő", 3, "achievement sorozat streak jelvény"),
         SearchTarget("5 perces kezdés", 5, "halogatás rövid blokk kezdés"),
         SearchTarget("Fókusz alatti appengedélyek", 5, "tanulás alatt engedélyezett app"),
+        SearchTarget("Telefonszéf (telefon leparkolása)", 5, "széf vault telefon letesz parkolás kamera hely riasztás kivesz"),
         SearchTarget("Heti elszámolás", 12, "hét zárás kockázat biztos megtartás"),
         SearchTarget("Érmedobás, kocka, blackjack", 0, "játék tét fej írás"),
         SearchTarget("Sakkfeladvány megoldása", 13, "puzzle taktika lichess sakk feladvány szint"),
@@ -151,7 +152,7 @@ internal object FeatureSearch {
         SearchTarget("Gyorsindító csempe", S, "csempe értesítési sáv", NOTIFY),
         SearchTarget("Biztonsági mentés és visszaállítás", S, "mentés backup visszaállítás import export", BACKUP),
         SearchTarget("Menü sorrendje", S, "menü sorrend elrejtés alsó sáv", MENU),
-        SearchTarget("Széf: jegyzetek, fotók, appzár", S, "széf vault pin titkos jegyzet fotó kép appzár zárolás", VAULT_SECTION),
+        SearchTarget("Privát széf: jegyzetek, fotók, appzár", S, "széf vault pin titkos jegyzet fotó kép appzár zárolás", VAULT_SECTION),
         SearchTarget("Saját dizájn", S, "egyedi dizájn szín téma sötét amoled betű lekerekítés", LOOK),
     )
 

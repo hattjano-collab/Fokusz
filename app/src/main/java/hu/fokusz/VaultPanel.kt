@@ -107,7 +107,7 @@ private enum class VaultTab(val label: String) { NOTES("Jegyzetek"), PHOTOS("Fot
         }
     }
 
-    FokuszHeading("Széf", "Opcionális")
+    FokuszHeading("Privát széf", "Opcionális")
     if (!enabled) {
         VaultSetup { revision++; VaultSession.unlockVault(); unlocked = true }
         return

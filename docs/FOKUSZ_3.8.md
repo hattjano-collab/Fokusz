@@ -83,3 +83,14 @@ A CI mostantól **kiadási (release)** APK-t készít `Fokusz-<verzió>.apk` né
   - külön Megjelenés, illetve Értesítések és visszajelzések csoport.
 
 - **3.9.1:** „Mai nap” kártya a Képernyőidő fül tetején: köszöntés, sorozat, animált haladásgyűrűk (alapquestek, tanulás, feladványok, feladatok) és javasolt következő lépés.
+
+## 3.10.0 – Telefonszéf a Fókuszmódban
+
+- **Telefonszéf** (Fókuszmód fül, a tanulási blokk alatt):
+  - **Hely kijelölése kamerával:** 8 másodperced van letenni a telefont oda, ahol a tanulás alatt lesz. Az előlapi kamera megjegyzi, mit lát onnan (pl. a plafont), a giroszkóp/gyorsulásmérő pedig a dőlésszöget.
+  - **Parkolás:** tanulás indításakor (vagy a „Telefon leparkolása” gombbal) a telefon a helyére kerül, a képernyő elsötétül és ébren marad.
+  - **Riasztás:** ha a telefont kiveszed vagy elmozdítod, hang és rezgés szól addig, amíg vissza nem teszed. A riasztó hang kikapcsolható; ekkor csak rezgés jelez.
+  - **Érzékenység:** Enyhe, Közepes vagy Szigorú.
+  - **Bónusz:** ha a blokk legalább 80%-ában le volt parkolva, és egyszer sem vetted ki, a fókuszjutalom +25%-a jár. Az idő előtti befejezés kivételnek számít.
+  - Kamera-engedély nélkül csak a dőlésszöget figyeli, ami kevésbé pontos.
+- A korábbi PIN-es Széf neve mostantól **Privát széf**. Továbbra is opcionális és alapból ki van kapcsolva.
