@@ -45,6 +45,7 @@ internal object BackupStore {
         options["watch_floating_windows"] = bool()
         options["manual_workouts"] = bool()
         options["activity_interest"] = bool()
+        options["vibrations"] = bool()
         options["appearance.theme_id"] = Field { value ->
             text(value, 16).also { require(it in setOf("rebel", "studio", "night", "play", "sage")) }
         }

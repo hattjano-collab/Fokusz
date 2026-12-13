@@ -422,8 +422,22 @@ private val C get() = FokuszAppearance.look.track
             }
         }
 
-        SettingsSection("Megjelenés", "Öt választható dizájn") {
+        SettingsSection("Megjelenés és visszajelzések", "Dizájn, rezgés, vicces üzenetek") {
             ThemePicker()
+            FokuszCard {
+                var vibrations by remember(restored) { mutableStateOf(FocusPrefs.vibrations(ctx)) }
+                var jokes by remember(restored) { mutableStateOf(SocialUnlockStore.jokes(ctx)) }
+                SettingSwitch("Rezgés", "Fogyó időnél és egy perccel a feloldás lejárta előtt.", vibrations) {
+                    FocusPrefs.setVibrations(ctx, it)
+                    vibrations = it
+                }
+                SettingSwitch("Vicces üzenetek", "A feloldóképernyőn; kikapcsolva visszafogottabb a hangnem.", jokes) {
+                    SocialUnlockStore.setJokes(ctx, it)
+                    jokes = it
+                }
+                Text("Az animációkat a telefon „Animációk eltávolítása” kisegítő beállítása kikapcsolja.",
+                    color = M, fontSize = 12.sp)
+            }
         }
 
         SettingsSection("Mentés és adatvédelem", "Biztonsági mentés, visszaállítás, adatkezelés") {

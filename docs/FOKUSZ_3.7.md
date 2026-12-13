@@ -41,8 +41,19 @@ A 3.6.1-ben már megvolt: appválasztás, időtartam, 6 indok, lejáratkor újra
 ### Jutalmak
 - A saját questek és a személyes Boss Fight jutalma is a Beállításokban megadott jutalomplafonig növeli az egyenleget, ahogy a többi questjutalom. Korábban ezek megkerülték a plafont.
 
+### További újdonságok
+- **Heti visszatekintés** (Statisztika fül): az elmúlt 7 nap szerzett és elhasznált ideje, a feladatok, a feloldások, a leggyakoribb feloldási indok és rövid megfigyelések.
+- **Használat utáni visszajelzés:** lejárt feloldás után a Fókusz megkérdezi, sikerült-e elintézni, amiért megnyitottad. Az arány a heti visszatekintésben látszik.
+- **Figyelmeztetés egy perccel a feloldás lejárta előtt:** rezgés és rövid üzenet.
+- **Dolgozatra készülési terv** (Fókuszmód fül): a naptár „dolgozat”, „témazáró”, „vizsga”, „beadandó”, „felelés” stb. eseményeihez napi tanulási adagot javasol, és egy gombbal beállítja a blokk hosszát.
+- **Aktivitáshoz kötött bankkamat – próba**, alapból **kikapcsolva** (Beállítások → Időkeret és jutalmak). A 4. pontban javasolt szabályt valósítja meg, így kipróbálható, mielőtt végleges döntés születik.
+- **Rezgés kapcsoló;** a vicces üzenetek kapcsolója átkerült a „Megjelenés és visszajelzések” csoportba (korábban két helyen is szerepelt).
+
 ## 2. Ellenőrzés
-- GitHub Actions: a teljes app lefordult (`assembleDebug`), és az új egységtesztek (`ForegroundTrackerTest`: normál appváltás, lebegő ablak, bezárás, appon belüli képernyőváltás, elévülés, újraindítás) sikeresen lefutottak.
+- GitHub Actions: a teljes app minden feltöltés után lefordult (`assembleDebug`), és az egységtesztek is sikeresen lefutottak:
+  - `ForegroundTrackerTest`: normál appváltás, lebegő ablak, bezárás, appon belüli képernyőváltás, elévülés, újraindítás;
+  - `TimeBankStateTest`: régi 10%-os kamat, aktivitáshoz kötött kamat, tétlen nap;
+  - `ExamPlannerTest`: magyar kulcsszavak, napi adag.
 - **Telefonon nem próbáltam ki**, mert itt nincs Android-eszköz vagy emulátor. A lebegő ablakos javítást a valós telefonon kell ellenőrizni. Ha nem működik, a diagnosztikai lista képernyőképe megmutatja, milyen eseményeket küld a HyperOS.
 
 ## 3. Jutalmak átvizsgálása
@@ -90,7 +101,7 @@ A személyes egyenlegnél nem találtam dupla jóváírást. Minden jutalomtípu
   - A héten belül azonban egy 10 órás bank napi 1 óra kamatot termel, ami bőven fedezi a napi 30 perces alapkeretet feladatok nélkül is.
   - Aki nem szinkronizál (offline, Firebase nélkül), annak a bankja korlátlanul, naponta 10%-kal nő.
 
-### Javasolt pontos szabály (még nincs beépítve)
+### Javasolt pontos szabály (az 1–2. pont próbaként bekapcsolható, alapból ki)
 1. **Napi kamat** = a három érték közül a legkisebb:
    - a bank 10%-a,
    - az aznap feladatokkal szerzett idő 50%-a (quest, tanulás, edzés, nyelv, kvíz, sakk; játéknyeremény és banki kivét nem számít bele),
@@ -112,7 +123,7 @@ Példák:
 | 1 óra | 60 perc | min(6, 30, 30) = **6 perc** |
 
 ## 5. Döntést igénylő kérdések
-1. Elfogadod-e a 4. pont szerinti banki kamatszabályt? Ha igen, legyen-e más az 50% vagy a 30 perces plafon?
+1. Elfogadod-e a 4. pont szerinti banki kamatszabályt (próbaként már bekapcsolható)? Ha igen, legyen-e alapértelmezett, és legyen-e más az 50% vagy a 30 perces plafon?
 2. A kamera nélküli edzés ugyanannyi jutalmat érjen, mint a kamerás, vagy kevesebbet (pl. 50%-ot)?
 3. A 3. pontban felsorolt eltérő jutalmak közül melyik legyen a végleges érték (pl. kitörés +8 vagy +10)?
 4. A mélyfókusz (50%), az időzített quest (75%) és az egyéni quest (67%) aránya maradjon eltérő, vagy legyen egységes?

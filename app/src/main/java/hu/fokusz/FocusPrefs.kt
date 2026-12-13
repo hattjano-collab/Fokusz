@@ -90,6 +90,12 @@ object FocusPrefs {
         sp(c).edit().putBoolean("watch_floating_windows", enabled).apply()
     }
 
+    /** Rezgő visszajelzések (fogyó idő, lejáró feloldás). */
+    fun vibrations(c: Context): Boolean = sp(c).getBoolean("vibrations", true)
+    fun setVibrations(c: Context, enabled: Boolean) {
+        sp(c).edit().putBoolean("vibrations", enabled).apply()
+    }
+
     /** Próba: aktivitáshoz kötött bankkamat (alapból kikapcsolva, a végleges szabály még nincs eldöntve). */
     fun activityInterest(c: Context): Boolean = sp(c).getBoolean("activity_interest", false)
     fun setActivityInterest(c: Context, enabled: Boolean) {

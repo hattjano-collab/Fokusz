@@ -42,7 +42,6 @@ internal fun SocialUnlockSettings() {
     var tryResult by rememberSaveable { mutableStateOf("") }
     var revision by remember { mutableIntStateOf(0) }
     var note by remember { mutableStateOf("") }
-    var jokes by remember { mutableStateOf(SocialUnlockStore.jokes(c)) }
     val apps by produceState<List<SocialUnlockApp>?>(null, c, showApps, showGuide) {
         if (showApps || showGuide) value = withContext(Dispatchers.IO) { SocialUnlockStore.apps(c) }
     }
@@ -104,11 +103,6 @@ internal fun SocialUnlockSettings() {
             if (note.isNotBlank()) Text(note)
         }
 
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Vicces üzenetek", Modifier.weight(1f))
-            Switch(jokes, { jokes = it; SocialUnlockStore.setJokes(c, it) },
-                Modifier.semantics { contentDescription = "Vicces üzenetek" })
-        }
 
         if (active.isNotEmpty()) {
             Text("Aktív feloldások", fontWeight = FontWeight.Bold)

@@ -24,6 +24,7 @@ internal object ScreenTimeAlerts {
 
     @Suppress("DEPRECATION")
     fun vibrate(c: Context) {
+        if (!FocusPrefs.vibrations(c)) return
         val vibrator = if (Build.VERSION.SDK_INT >= 31) {
             c.getSystemService(VibratorManager::class.java)?.defaultVibrator
         } else c.getSystemService(Vibrator::class.java)
