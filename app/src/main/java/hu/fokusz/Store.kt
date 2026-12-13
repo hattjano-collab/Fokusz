@@ -169,9 +169,12 @@ object Store {
         if (p.contains(receipt)) return p.getInt(receipt, 0)
         val old = bal(c)
         if (seconds !in 0..(MAX_SAFE_SECONDS - old)) return null
-        if (!p.edit().putInt("b", old + seconds).putInt(receipt, seconds).commit()) return null
-        ScreenTimeLedger.record(c, reason, seconds)
-        return seconds
+        // 3.7: a saját questek is a Beállításokban megadott jutalomplafonig növelik az egyenleget,
+        // ahogy a többi questjutalom. A nyugta a ténylegesen jóváírt összeget őrzi.
+        val credited = minOf(seconds, (rewardCeiling(c, old) - old).coerceAtLeast(0))
+        if (!p.edit().putInt("b", old + credited).putInt(receipt, credited).commit()) return null
+        ScreenTimeLedger.record(c, reason, credited)
+        return credited
     }
 
     internal fun hasPersonalBossReceipt(c: Context, week: String): Boolean =
