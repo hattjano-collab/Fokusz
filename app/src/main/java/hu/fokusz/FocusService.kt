@@ -567,6 +567,7 @@ class FocusService : Service() {
         }
         hideCover()
         val app = SocialUnlockStore.app(this, pkg)
+        val expiredGrant = visibleGrant?.takeIf { expiredMinutes != null && it.packageName == pkg }
         lateinit var overlay: SocialUnlockOverlay
         overlay = SocialUnlockOverlay(this, app, unlockDraft, expiredMinutes,
             onExit = { if (unlockOverlay === overlay) exitUnlock(pkg) },
@@ -607,7 +608,8 @@ class FocusService : Service() {
                     hideCover()
                     refreshCover()
                 }
-            })
+            },
+            onOutcome = expiredGrant?.let { grant -> { done: Boolean -> SocialUnlockStore.recordOutcome(this, grant.id, done); Unit } })
         if (expiredMinutes == null) updateUnlockAvailability(overlay, pkg)
         val wm = getSystemService(WindowManager::class.java)
         val params = WindowManager.LayoutParams(

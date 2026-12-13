@@ -8,12 +8,20 @@ internal data class TimeBankState(val day: LocalDate, val ready: Int, val pendin
         pending = minOf((Store.MAX_SAFE_SECONDS - ready).toLong(), pending + seconds.toLong()).toInt()
     )
 
-    fun advance(target: LocalDate): TimeBankState {
+    /**
+     * Napváltások a céldátumig. A [cap] egy nap aktivitásából adja az aznap éjjel jóváírható
+     * kamat felső határát (null = nincs korlát, a régi napi 10%).
+     */
+    fun advance(target: LocalDate, cap: (LocalDate) -> Int? = { null }): TimeBankState {
         var state = this
         while (state.day < target) {
             val stock = minOf(Store.MAX_SAFE_SECONDS.toLong(), state.ready.toLong() + state.pending).toInt()
-            val interest = minOf(stock / 10, Store.MAX_SAFE_SECONDS - stock)
-            if (interest == 0 && state.pending == 0) return TimeBankState(target, stock, 0, 0)
+            val full = minOf(stock / 10, Store.MAX_SAFE_SECONDS - stock)
+            val limit = if (full > 0) cap(state.day) else null
+            val interest = if (limit == null) full else minOf(full, limit.coerceAtLeast(0))
+            // Ha semmi nem kamatozhat, a hátralévő napok átugorhatók. Korlátozott kamatnál nem:
+            // egy későbbi aktív nap még hozhat kamatot.
+            if (full == 0 && state.pending == 0) return TimeBankState(target, stock, 0, 0)
             state = TimeBankState(state.day.plusDays(1), stock + interest, 0, interest)
         }
         return state
@@ -51,7 +59,18 @@ object TimeBank {
     fun earnedToday(c: Context): Int = Store.bank(c).interest
     private fun projection(c: Context): TimeBankState {
         val state = Store.bank(c)
-        return state.addRemainder(Store.bal(c)).advance(state.day.plusDays(1))
+        return state.addRemainder(Store.bal(c)).advance(state.day.plusDays(1), interestCap(c))
+    }
+
+    /** Aktivitáshoz kötött kamat felső határa naponként: az aznap szerzett idő fele, legfeljebb 30 perc. */
+    const val ACTIVITY_INTEREST_DAILY_MAX = 1800
+    fun activityCap(earnedThatDay: Int): Int = minOf(earnedThatDay.coerceAtLeast(0) / 2, ACTIVITY_INTEREST_DAILY_MAX)
+
+    /** A kamatkorlát függvénye: kikapcsolt beállításnál nincs korlát (napi 10%). */
+    internal fun interestCap(c: Context): (LocalDate) -> Int? {
+        if (!FocusPrefs.activityInterest(c)) return { null }
+        val app = c.applicationContext
+        return { day -> activityCap(ProgressStore.earnedOn(app, day)) }
     }
     fun projectedTomorrow(c: Context): Int = projection(c).ready
     fun projectedInterest(c: Context): Int = projection(c).interest

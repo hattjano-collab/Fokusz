@@ -94,6 +94,7 @@ private val C get() = FokuszAppearance.look.track
                 color = A, trackColor = C)
             Text("Minden 250 XP után új szintet érsz el.", color = M, fontSize = 12.sp)
         }
+        WeeklyReviewCard()
         FeatureCard("📊 KÉPERNYŐIDŐ – 7 NAP") {
             Text("A Fókusz által figyelt social appok ténylegesen mért ideje.",
                 color = M, fontSize = 12.sp)
@@ -398,6 +399,15 @@ private val C get() = FokuszAppearance.look.track
                 }
                 if (savedWarning !in listOf(0, 60, 120, 300)) {
                     Text("Jelenlegi egyéni érték: ${duration(savedWarning)}", color = M, fontSize = 12.sp)
+                }
+            }
+            FokuszCard {
+                var activityInterest by remember(restored) { mutableStateOf(FocusPrefs.activityInterest(ctx)) }
+                SettingSwitch("Aktivitáshoz kötött bankkamat (próba)",
+                    "Bekapcsolva a napi kamat legfeljebb az aznap feladatokkal szerzett idő fele, és legfeljebb 30 perc. Feladat nélküli napon nincs kamat, de a megtakarítás megmarad.",
+                    activityInterest) {
+                    FocusPrefs.setActivityInterest(ctx, it)
+                    activityInterest = it
                 }
             }
             FokuszCard {

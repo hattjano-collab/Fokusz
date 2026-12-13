@@ -140,6 +140,19 @@ internal object SocialUnlockStore {
     fun cancelled(c: Context, date: LocalDate = LocalDate.now()): Int =
         prefs(c).getInt("cancelled_$date", 0)
 
+    /** Használat utáni visszajelzés: egy feloldásra egyszer, igen/nem. */
+    @Synchronized fun recordOutcome(c: Context, grantId: String, done: Boolean): Boolean {
+        val p = prefs(c)
+        val key = "outcome_$grantId"
+        if (grantId.isBlank() || p.contains(key)) return false
+        return p.edit().putBoolean(key, done).commit()
+    }
+
+    fun outcome(c: Context, grantId: String): Boolean? = prefs(c).let { p ->
+        val key = "outcome_$grantId"
+        if (p.contains(key)) p.getBoolean(key, false) else null
+    }
+
     fun active(c: Context, time: FocusTime = FocusPrefs.sampleTime(c)): List<SocialUnlockGrant> =
         prefs(c).getStringSet("selected", emptySet()).orEmpty().mapNotNull { current(c, it, time) }
             .sortedBy(SocialUnlockGrant::expiresAt)

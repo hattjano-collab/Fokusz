@@ -58,6 +58,9 @@ object ProgressStore {
         if (seconds > 0) increment(c, "usage", seconds)
     }
 
+    /** Egy adott napon feladatokkal szerzett idő (játéknyeremény és banki kivét nélkül). */
+    fun earnedOn(c: Context, date: LocalDate): Int = day(c, date).getInt("earned", 0)
+
     @Synchronized fun earned(c: Context, seconds: Int) {
         if (seconds > 0) increment(c, "earned", seconds)
     }

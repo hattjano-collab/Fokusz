@@ -52,14 +52,16 @@ import kotlin.math.abs
         while (true) { refresh(); delay(1000L) }
     }
 
-    val next = stock.addRemainder(wallet).advance(stock.day.plusDays(1))
+    val next = stock.addRemainder(wallet).advance(stock.day.plusDays(1), TimeBank.interestCap(context))
     FokuszHeading("Időbank", "Saját bank")
     FokuszCard(color = look.hero) {
         Text("Kivehető banki egyenleg", color = look.muted, style = MaterialTheme.typography.labelLarge)
         LargeTime(stock.ready)
         if (stock.pending > 0) Text("Holnaptól kivehető még ${formattedTime(stock.pending.toLong())}.")
         if (stock.interest > 0) Text("Ma jóváírt kamat +${formattedTime(stock.interest.toLong())}")
-        Text("A napi maradék éjfélkor kerül a bankba. A napi kamat 10%.", color = look.muted)
+        Text(if (FocusPrefs.activityInterest(context))
+            "A napi maradék éjfélkor kerül a bankba. Kamat: a bank 10%-a, de legfeljebb az aznap feladatokkal szerzett idő fele (max. 30 perc)."
+            else "A napi maradék éjfélkor kerül a bankba. A napi kamat 10%.", color = look.muted)
         val weeklyTonight = stock.day.dayOfWeek == java.time.DayOfWeek.SUNDAY &&
             WeeklyWallet.status?.week == WeeklyWalletClock.monday(stock.day).toString()
         if (weeklyTonight) Text("A hétfői banki egyenleget a heti zárás is befolyásolja.", color = look.muted)

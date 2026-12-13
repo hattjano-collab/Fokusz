@@ -90,6 +90,8 @@ internal class SocialUnlockOverlay(
     private val onConfirm: (Int, SocialUnlockReason, Boolean, Boolean) -> Boolean,
     private val onAlternative: () -> Unit,
     private val onFinished: () -> Unit,
+    /** Lejárt feloldás után: sikerült-e, amiért megnyitotta (igen/nem). */
+    private val onOutcome: ((Boolean) -> Unit)? = null,
 ) {
     private val skin = NativeFokuszLook(context)
     private val root = BlockingUnlockWindow(context, skin.background) { if (!success) onExit() }
@@ -144,6 +146,7 @@ internal class SocialUnlockOverlay(
             scrollBody.addView(text(joke, 16f).apply { setTextColor(skin.muted) }, vertical(8))
         }
         if (expiredMinutes != null) {
+            onOutcome?.let { report -> addOutcomeQuestion(scrollBody, report) }
             content.addView(action("Kilépek", click = onExit), vertical(8))
             content.addView(action("Új időt kérek", primary = true, click = onRetry), vertical(8))
         } else {
@@ -218,6 +221,27 @@ internal class SocialUnlockOverlay(
 
     private fun shrink(view: View, scale: Float) {
         if (ValueAnimator.areAnimatorsEnabled()) view.animate().scaleX(scale).scaleY(scale).setDuration(90).start()
+    }
+
+    private fun addOutcomeQuestion(body: LinearLayout, report: (Boolean) -> Unit) {
+        val question = text("Sikerült elintézni, amiért megnyitottad?", 17f, true)
+        body.addView(question, vertical(18))
+        val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+        var answered = false
+        fun answer(done: Boolean) {
+            if (answered) return
+            answered = true
+            report(done)
+            row.visibility = View.GONE
+            question.text = if (done) "Szuper, köszi! Ez bekerül a heti statisztikába." else "Rendben. Legközelebb talán elég egy rövidebb idő is."
+        }
+        row.addView(action("Igen", click = { answer(true) }), LinearLayout.LayoutParams(0, root.dp(48), 1f).apply {
+            rightMargin = root.dp(6)
+        })
+        row.addView(action("Nem igazán", click = { answer(false) }), LinearLayout.LayoutParams(0, root.dp(48), 1f).apply {
+            leftMargin = root.dp(6)
+        })
+        body.addView(row, vertical(8))
     }
 
     private fun addForm(body: LinearLayout) {

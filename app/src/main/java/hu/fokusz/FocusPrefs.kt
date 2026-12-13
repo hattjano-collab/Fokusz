@@ -90,6 +90,12 @@ object FocusPrefs {
         sp(c).edit().putBoolean("watch_floating_windows", enabled).apply()
     }
 
+    /** Próba: aktivitáshoz kötött bankkamat (alapból kikapcsolva, a végleges szabály még nincs eldöntve). */
+    fun activityInterest(c: Context): Boolean = sp(c).getBoolean("activity_interest", false)
+    fun setActivityInterest(c: Context, enabled: Boolean) {
+        sp(c).edit().putBoolean("activity_interest", enabled).apply()
+    }
+
     /** Kamera nélküli, kézi számlálás az edzős questeknél (alapból engedélyezett). */
     fun manualWorkouts(c: Context): Boolean = sp(c).getBoolean("manual_workouts", true)
     fun setManualWorkouts(c: Context, enabled: Boolean) {

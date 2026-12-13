@@ -187,6 +187,7 @@ object Store {
         if (previous != null && previous >= today) return settings.getInt("b", DAILY)
         val oldBalance = settings.getInt("b", 0)
         var bank = TimeBank.read(c, settings, previous ?: today)
+        val cap = TimeBank.interestCap(c)
         val closingWeek = previous?.let(WeeklyWalletClock::monday)
         val cutoff = closingWeek?.plusWeeks(1)
         val shouldHold = closingWeek != null && cutoff != null && today >= cutoff &&
@@ -194,16 +195,16 @@ object Store {
         val held = if (shouldHold) {
             val closedDay = checkNotNull(previous)
             val sunday = checkNotNull(cutoff).minusDays(1)
-            val oldBank = bank.advance(closedDay)
+            val oldBank = bank.advance(closedDay, cap)
             if (closedDay < sunday) {
-                val closed = oldBank.addRemainder(oldBalance).advance(sunday)
+                val closed = oldBank.addRemainder(oldBalance).advance(sunday, cap)
                 closed.ready.toLong() + closed.pending
             } else oldBank.ready.toLong() + oldBank.pending + oldBalance
         } else null
         if (held != null) {
             bank = TimeBankState(today, 0, 0, 0)
         } else if (previous != null) {
-            bank = bank.advance(previous)
+            bank = bank.advance(previous, cap)
             if (bank.day < today) {
                 bank = bank.addRemainder(oldBalance)
             } else {
@@ -212,7 +213,7 @@ object Store {
                 bank = bank.copy(ready = bank.ready + added)
             }
         }
-        bank = bank.advance(today)
+        bank = bank.advance(today, cap)
         val editor = settings.edit().putString("d", today.toString()).putInt("b", DAILY).remove(WALLET_DEBITS)
         TimeBank.write(editor, bank)
         if (held != null) editor.putLong("weekly_hold_$closingWeek", held)
@@ -226,7 +227,7 @@ object Store {
         bal(c)
         val settings = sp(c)
         val state = TimeBank.read(c, settings, WeeklyWalletClock.today())
-        val rolled = state.advance(WeeklyWalletClock.today())
+        val rolled = state.advance(WeeklyWalletClock.today(), TimeBank.interestCap(c))
         if (rolled != state || !TimeBank.migrated(settings)) {
             val edit = settings.edit()
             TimeBank.write(edit, rolled)
@@ -262,7 +263,8 @@ object Store {
         val assessedLoss = result.closing * 10L - result.retainedTenths
         val afterLoss = (frozen * 10L - assessedLoss).coerceAtLeast(0L)
         val interestBase = (afterLoss / 10L).coerceAtMost(MAX_SAFE_SECONDS.toLong()).toInt()
-        val matured = TimeBankState(week.plusDays(6), interestBase, 0, 0).advance(WeeklyWalletClock.today())
+        val matured = TimeBankState(week.plusDays(6), interestBase, 0, 0)
+            .advance(WeeklyWalletClock.today(), TimeBank.interestCap(c))
         val weeklyInterest = matured.ready.toLong() - interestBase
         val pending = afterLoss + weeklyInterest * 10L + p.getLong("weekly_remainder_tenths", 0L)
         val bankCapacity = MAX_SAFE_SECONDS - savings.ready - savings.pending
