@@ -84,12 +84,12 @@ private val SUB get()=FokuszAppearance.look.muted
                 color=FG,fontSize=13.sp)
         }
         FeatureBox("🧠 ADAPTÍV QUESTEK ÉS NAPI RITMUS") {
-            val busy=CalendarStore.busySoon(c)
+            val energy=DailyEnergy.today(c)
             val weekend=LocalDate.now().dayOfWeek.value>=6
-            Text(if(busy) "📅 Hamarosan naptári programod van: rövidebb küldetéseket részesítünk előnyben."
-                else if(weekend) "🌿 Hétvégi mód: mozgás és szabadtéri questek előnyben."
+            Text(if(weekend) "🌿 Hétvégi mód: mozgás és szabadtéri questek előnyben."
                 else "📚 Tanítási mód: tanulós questek és rövid feladatok előnyben.",
                 color=FG)
+            Text("${energy.icon} Mai energiaszint: ${energy.label} – ${energy.detail.lowercase()}.", color=FG)
             Text("A mozgásos extra questek célszáma legfeljebb 10%-kal igazodik az előző 7 nap teljesítményéhez. A napi kötelező fekvőcél változatlan.",
                 color=SUB,fontSize=12.sp)
         }

@@ -43,6 +43,11 @@ internal data class SocialUnlockDraft(
 
 private const val HOLD_MILLIS = 800L
 
+private val PAUSE_IDEAS = listOf(
+    "vegyél három mély levegőt.", "igyál egy pohár vizet.", "nézz ki az ablakon 20 másodpercre.",
+    "gondold végig, mi a következő feladatod.", "nyújtózkodj egyet.", "tegyél rendet az asztalodon egy tárgy erejéig."
+)
+
 private class BlockingUnlockWindow(
     context: Context,
     backgroundColor: Int,
@@ -90,6 +95,8 @@ internal class SocialUnlockOverlay(
     private val onConfirm: (Int, SocialUnlockReason, Boolean, Boolean) -> Boolean,
     private val onAlternative: () -> Unit,
     private val onFinished: () -> Unit,
+    /** Lejárt feloldás után: sikerült-e, amiért megnyitotta (igen/nem). */
+    private val onOutcome: ((Boolean) -> Unit)? = null,
 ) {
     private val skin = NativeFokuszLook(context)
     private val root = BlockingUnlockWindow(context, skin.background) { if (!success) onExit() }
@@ -107,6 +114,16 @@ internal class SocialUnlockOverlay(
     private var hint: TextView? = null
     private var hold: UnlockHoldButton? = null
     private val reasonCards = mutableMapOf<SocialUnlockReason, Pair<TextView, TextView>>()
+    /** Gondolkodási idő: ennyi másodpercig nem lehet még feloldani. */
+    private var thinkingLeft = 0
+    private val thinkingTick = object : Runnable {
+        override fun run() {
+            if (success || thinkingLeft <= 0) return
+            thinkingLeft--
+            refreshButton()
+            if (thinkingLeft > 0) root.postDelayed(this, 1000L)
+        }
+    }
 
     init {
         root.addView(content, FrameLayout.LayoutParams(-1, -1))
@@ -144,6 +161,7 @@ internal class SocialUnlockOverlay(
             scrollBody.addView(text(joke, 16f).apply { setTextColor(skin.muted) }, vertical(8))
         }
         if (expiredMinutes != null) {
+            onOutcome?.let { report -> addOutcomeQuestion(scrollBody, report) }
             content.addView(action("Kilépek", click = onExit), vertical(8))
             content.addView(action("Új időt kérek", primary = true, click = onRetry), vertical(8))
         } else {
@@ -173,8 +191,9 @@ internal class SocialUnlockOverlay(
             draft.approved -> approvedAvailable
             else -> available
         }
-        val valid = amount != null && amount in 1..limit && draft.reason != null
-        hint?.text = if (amount != null && amount > limit) "Most $limit percet tudsz felhasználni."
+        val valid = amount != null && amount in 1..limit && draft.reason != null && thinkingLeft <= 0
+        hint?.text = if (thinkingLeft > 0) "Gondold át még $thinkingLeft mp-ig: biztosan most kell?"
+            else if (amount != null && amount > limit) "Most $limit percet tudsz felhasználni."
             else when {
                 draft.emergency -> "Vészkeret: $limit perc"
                 draft.approved -> "Jóváhagyott pluszidő: $limit perc"
@@ -218,6 +237,27 @@ internal class SocialUnlockOverlay(
 
     private fun shrink(view: View, scale: Float) {
         if (ValueAnimator.areAnimatorsEnabled()) view.animate().scaleX(scale).scaleY(scale).setDuration(90).start()
+    }
+
+    private fun addOutcomeQuestion(body: LinearLayout, report: (Boolean) -> Unit) {
+        val question = text("Sikerült elintézni, amiért megnyitottad?", 17f, true)
+        body.addView(question, vertical(18))
+        val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+        var answered = false
+        fun answer(done: Boolean) {
+            if (answered) return
+            answered = true
+            report(done)
+            row.visibility = View.GONE
+            question.text = if (done) "Szuper, köszi! Ez bekerül a heti statisztikába." else "Rendben. Legközelebb talán elég egy rövidebb idő is."
+        }
+        row.addView(action("Igen", click = { answer(true) }), LinearLayout.LayoutParams(0, root.dp(48), 1f).apply {
+            rightMargin = root.dp(6)
+        })
+        row.addView(action("Nem igazán", click = { answer(false) }), LinearLayout.LayoutParams(0, root.dp(48), 1f).apply {
+            leftMargin = root.dp(6)
+        })
+        body.addView(row, vertical(8))
     }
 
     private fun addForm(body: LinearLayout) {
@@ -320,6 +360,11 @@ internal class SocialUnlockOverlay(
             override fun afterTextChanged(s: Editable?) = Unit
         })
         refreshReasons(animate = false)
+        thinkingLeft = FocusPrefs.unlockPauseSeconds(context)
+        if (thinkingLeft > 0) {
+            body.addView(text("Amíg vársz: " + PAUSE_IDEAS.random(), 14f).apply { setTextColor(skin.muted) }, vertical(10))
+            root.postDelayed(thinkingTick, 1000L)
+        }
         refreshButton()
     }
 

@@ -11,6 +11,10 @@ internal data class UserQuest(val id: String, val title: String, val seconds: In
 internal data class UserQuestRun(val id: String, val quest: UserQuest, val left: Int, val bossActivity: String?)
 
 internal object UserQuests {
+    /** Saját quest legnagyobb jutalma: az idő 3/4-e (egységes szabály). */
+    fun maxReward(seconds: Int): Int = ((seconds.toLong() * QuestRewards.TIMED_NUMERATOR /
+        QuestRewards.TIMED_DENOMINATOR) / 60 * 60).toInt()
+
     private fun prefs(c: Context) = c.getSharedPreferences("fokusz_user_quests", Context.MODE_PRIVATE)
     private fun encode(item: UserQuest) = JSONObject().put("id", item.id).put("title", item.title)
         .put("seconds", item.seconds).put("reward", item.reward)
@@ -24,7 +28,7 @@ internal object UserQuests {
 
     @Synchronized
     fun save(c: Context, id: String?, title: String, seconds: Int, reward: Int): Boolean {
-        if (title.trim().length !in 3..80 || seconds !in 60..86400 || reward !in 0..seconds) return false
+        if (title.trim().length !in 3..80 || seconds !in 60..86400 || reward !in 0..maxReward(seconds)) return false
         val saved = all(c)
         if (id != null && saved.none { it.id == id }) return false
         val item = UserQuest(id ?: UUID.randomUUID().toString(), title.trim(), seconds, reward)
@@ -104,7 +108,8 @@ internal object UserQuests {
     fun claim(c: Context): Int? {
         val run = active(c) ?: return null
         if (run.left != 0 || run.id.isBlank()) return null
-        val credited = Store.creditUserQuest(c, run.id, run.quest.reward) ?: return null
+        // A korábban mentett, magasabb jutalmú saját questek is az egységes 3/4-es szabályig fizetnek.
+        val credited = Store.creditUserQuest(c, run.id, minOf(run.quest.reward, maxReward(run.quest.seconds))) ?: return null
         val completed = prefs(c).getString("completedDay", null)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
         BossProgress.add(c, run.bossActivity ?: "custom_${run.quest.id}", run.quest.seconds, run.id,
             completed ?: LocalDate.now())

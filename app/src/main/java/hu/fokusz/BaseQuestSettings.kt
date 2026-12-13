@@ -65,10 +65,10 @@ import androidx.compose.ui.unit.sp
                     }
                 }
                 Text(choice.details,color=soft,fontSize=12.sp)
-                Text("Jutalom: +"+choice.rewardMinutes+" perc  •  "+
+                Text("Jutalom: "+BaseQuests.rewardLabel(choice)+"  •  "+
                     when(choice.kind) {
                         QuestKind.CHESS -> "Sakkfiók szükséges"
-                        QuestKind.PUSHUPS,QuestKind.EXERCISE -> "Kötelező kamera"
+                        QuestKind.PUSHUPS,QuestKind.EXERCISE -> "Kamerával vagy kézzel számolva"
                         QuestKind.TIMED -> "Zárolt időzítő"
                     },color=accent,fontSize=11.sp)
             }

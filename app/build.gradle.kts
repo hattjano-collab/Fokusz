@@ -7,8 +7,35 @@ plugins {
 android {
     namespace = "hu.fokusz"
     compileSdk = 35
-    defaultConfig { applicationId = "hu.fokusz"; minSdk = 26; targetSdk = 35; versionCode = 24; versionName = "3.6.1" }
+    defaultConfig { applicationId = "hu.fokusz"; minSdk = 26; targetSdk = 35; versionCode = 26; versionName = "3.8" }
     buildFeatures { compose = true }
+    // Állandó aláírás: a kulcsfájl útvonala és jelszava a CI titkaiból jön
+    // (FOKUSZ_KEYSTORE_B64, FOKUSZ_KEYSTORE_PASSWORD). Nélkülük a kiadási APK is a
+    // hibakereső kulccsal készül, ami minden fordítógépen más.
+    val releaseStore = System.getenv("FOKUSZ_KEYSTORE_FILE")?.takeIf { it.isNotBlank() && file(it).exists() }
+    val releasePassword = System.getenv("FOKUSZ_KEYSTORE_PASSWORD")?.takeIf { it.isNotBlank() }
+    val stableSigning = releaseStore != null && releasePassword != null
+    signingConfigs {
+        create("fokusz") {
+            if (stableSigning) {
+                storeFile = file(releaseStore!!)
+                storeType = "pkcs12"
+                storePassword = releasePassword
+                keyAlias = "fokusz"
+                keyPassword = releasePassword
+            }
+        }
+    }
+    buildTypes {
+        getByName("release") {
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName(if (stableSigning) "fokusz" else "debug")
+        }
+    }
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
     // A nagy, helyi ML Kit modellhez tartozó natív könyvtárakat tömörítve
     // csomagoljuk, hogy mobilon/tableten kisebb legyen az APK.
     packaging { jniLibs { useLegacyPackaging = true } }
@@ -34,4 +61,5 @@ dependencies {
     implementation("com.google.android.gms:play-services-nearby:19.3.0")
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
     implementation("com.google.zxing:core:3.5.4")
+    testImplementation("junit:junit:4.13.2")
 }

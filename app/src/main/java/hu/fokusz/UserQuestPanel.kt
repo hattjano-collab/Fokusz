@@ -84,7 +84,8 @@ import kotlinx.coroutines.delay
         var reward by remember(editing) { mutableStateOf(editing?.let { (it.reward / 60).toString() } ?: "10") }
         val target = minutes.toIntOrNull()
         val requested = reward.toIntOrNull()
-        val valid = target != null && target in 1..1440 && requested != null && requested in 0..target
+        val maxMinutes = target?.let { UserQuests.maxReward(it * 60) / 60 } ?: 0
+        val valid = target != null && target in 1..1440 && requested != null && requested in 0..maxMinutes
         AlertDialog(onDismissRequest = { editor = false }, title = { Text("Saját quest") }, text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(title, { title = it.take(80) }, label = { Text("Név") }, singleLine = true)
@@ -94,7 +95,7 @@ import kotlinx.coroutines.delay
                 OutlinedTextField(reward, { reward = it.filter(Char::isDigit).take(4) },
                     label = { Text("Jutalom percben") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    supportingText = { Text("A jutalom legfeljebb az időtartammal egyezhet meg.") })
+                    supportingText = { Text("Legfeljebb az időtartam 3/4-e" + if (target != null) " ($maxMinutes perc)." else ".") })
             }
         }, confirmButton = {
             TextButton(enabled = valid && title.trim().length >= 3, onClick = {

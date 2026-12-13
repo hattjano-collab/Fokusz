@@ -49,7 +49,14 @@ class FocusService : Service() {
         private const val CHANNEL = "fokusz-monitor"
         private const val METER_INTERVAL_MS = 1000L
         private const val FOREGROUND_POLL_INTERVAL_MS = 250L
+        private const val FLOATING_GRACE_MS = 15_000L
+        private const val EXPIRY_WARNING_MS = 60_000L
+        /** UsageEvents.Event.ACTIVITY_DESTROYED (rejtett API-konstans, értéke 24). */
+        private const val ACTIVITY_DESTROYED_EVENT = 24
         private var running: FocusService? = null
+
+        /** Az előtérfigyelés legutóbbi állapota a Beállítások diagnosztikai részéhez. */
+        @Volatile internal var diagnostics: ForegroundDiagnostics? = null
 
         internal fun refreshUnlocks() { running?.refreshCover() }
     }
@@ -57,10 +64,18 @@ class FocusService : Service() {
     private val balanceWarning = BalanceWarning()
     private val teamSession = TeamTimeSession()
     private var lastEventTime = 0L
+    private var eventsAtLastTime = 0
+    private val tracker = ForegroundTracker()
     private var currentPackage = ""
     private var resumedPackage = ""
-    private var resumedClass: String? = null
     private var previousPackage = ""
+    private var monitoredPackage = ""
+    private val floatingGrace = HashMap<String, Long>()
+    private var banner: View? = null
+    private var bannerText: TextView? = null
+    private var bannerPackage = ""
+    private var warnedGrant = ""
+    private var bannerName = ""
     private var cover: View? = null
     private var coverReason: CoverReason? = null
     private var coverDescription: TextView? = null
@@ -132,10 +147,9 @@ class FocusService : Service() {
                 (if (focus.paused) " (szünet)" else "")
             else -> "Maradék képernyőidő: "+clock(Store.bal(this))
         }
-        val reminder=CalendarStore.reminderText(this)
         return Notification.Builder(this,CHANNEL)
             .setSmallIcon(android.R.drawable.ic_lock_idle_lock)
-            .setContentTitle(if(reminder!=null)reminder else "Fókusz aktív")
+            .setContentTitle("Fókusz aktív")
             .setContentText((custom?.quest?.title ?: QuestStore.current(this)?.title)?.take(38)?.let {
                 part+" • "+it
             } ?: part)
@@ -157,7 +171,7 @@ class FocusService : Service() {
 
     private fun coverAfterFailure() {
         runCatching {
-            if (SocialUnlockStore.selected(this, currentPackage) && Settings.canDrawOverlays(this)) {
+            if (SocialUnlockStore.selected(this, monitoredPackage) && Settings.canDrawOverlays(this)) {
                 showCover(CoverReason.RECHECK)
             } else hideCover()
         }
@@ -173,6 +187,7 @@ class FocusService : Service() {
             heardPrelude = ""
             unlockDraft = SocialUnlockDraft()
             hideCover()
+            hideBanner()
             return
         }
         if (allowCharge && SocialUnlockStore.hasSelectedApps(this)) {
@@ -183,13 +198,33 @@ class FocusService : Service() {
             }
         }
         readForeground()
-        val pkg = currentPackage
-        if (pkg.isBlank() || FocusPrefs.isEssential(this, pkg) || QuizDraft.isCameraActive(pkg)) {
+        val restrictions = restrictions()
+        val pkg = chooseMonitored(restrictions)
+        if (pkg != monitoredPackage) {
+            // Másik app került figyelés alá: a félbehagyott feloldási űrlap nem öröklődik.
+            monitoredPackage = pkg
+            visibleGrant = null
+            heardPrelude = ""
+            unlockDraft = SocialUnlockDraft()
+            if (unlockOverlay != null) hideCover()
+        }
+        val floating = pkg.isNotBlank() && pkg != currentPackage
+        publishDiagnostics(pkg, floating)
+        if (pkg.isBlank()) {
             teamSession.clear()
             hideCover()
+            hideBanner()
             return
         }
-        val restrictions = restrictions()
+        val grace = if (floating) graceSecondsLeft(pkg) else 0
+        if (grace > 0) {
+            // A felhasználó kilépett a takaróképernyőről: rövid időt kap a lebegő ablak bezárására.
+            teamSession.clear()
+            hideCover()
+            showBanner(pkg, grace)
+            return
+        }
+        hideBanner()
         if (blockedByTimer(pkg, restrictions)) {
             teamSession.clear()
             showCover(CoverReason.QUEST, timerDescription(restrictions))
@@ -224,7 +259,17 @@ class FocusService : Service() {
         val grant = time?.let { SocialUnlockStore.current(this, pkg, it) }
         if (time != null && grant != null) {
             visibleGrant = grant
-            handler.postDelayed(expiryPulse, grant.millisLeft(time))
+            val left = grant.millisLeft(time)
+            handler.postDelayed(expiryPulse, left)
+            // Egy perccel a lejárat előtt rövid rezgés és üzenet, hogy ne váratlanul záruljon le.
+            if (allowCharge && grant.minutes > 1 && left in 1L..EXPIRY_WARNING_MS && warnedGrant != grant.id) {
+                warnedGrant = grant.id
+                ScreenTimeAlerts.vibrate(this)
+                runCatching {
+                    android.widget.Toast.makeText(this, "${grant.appName}: még 1 perc, utána újra zárolódik.",
+                        android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
         }
         if (selected && grant == null) {
             val expiredMinutes = visibleGrant?.takeIf { it.packageName == pkg }?.minutes
@@ -243,6 +288,7 @@ class FocusService : Service() {
         UserQuests.tick(this)
         CloudTeams.pulse(this)
         WeeklyWallet.pulse(this)
+        DailySummary.maybePost(this)
         val elapsed=SystemClock.elapsedRealtime()
         if(elapsed-lastNotification>=20000L) {
             lastNotification=elapsed
@@ -268,45 +314,152 @@ class FocusService : Service() {
     private fun readForeground() {
         val us = getSystemService(USAGE_STATS_SERVICE) as UsageStatsManager
         val now = System.currentTimeMillis()
-        if (lastEventTime > now) lastEventTime = 0L
-        val window = if (lastEventTime == 0L) 30 * 60_000L else 30_000L
+        if (lastEventTime > now) {
+            lastEventTime = 0L
+            eventsAtLastTime = 0
+            tracker.clear()
+        }
+        // Kikapcsolt kijelző után is minden kimaradt eseményt feldolgozunk (legfeljebb 12 órára
+        // visszamenőleg). A korábbi 30 másodperces ablak miatt elveszhetett egy PAUSED esemény.
+        val window = if (lastEventTime == 0L) 30 * 60_000L else 12 * 60 * 60_000L
         val windowStart = maxOf(lastEventTime, now - window)
         val events = us.queryEvents(windowStart, now) ?: return
         val ev = UsageEvents.Event()
         val previouslySeen = lastEventTime
+        var skipSameTime = if (previouslySeen > 0L) eventsAtLastTime else 0
         while (events.hasNextEvent()) {
             events.getNextEvent(ev)
-            if (ev.timeStamp <= previouslySeen) continue
-            when (ev.eventType) {
-                UsageEvents.Event.ACTIVITY_RESUMED -> setForeground(ev.packageName.orEmpty(), ev.className)
-                UsageEvents.Event.ACTIVITY_PAUSED -> {
-                    if (currentPackage == ev.packageName && resumedClass == ev.className) currentPackage = ""
-                }
+            if (ev.timeStamp < previouslySeen) continue
+            val kind = when (ev.eventType) {
+                UsageEvents.Event.ACTIVITY_RESUMED -> ForegroundTracker.Kind.RESUMED
+                UsageEvents.Event.ACTIVITY_PAUSED -> ForegroundTracker.Kind.PAUSED
+                UsageEvents.Event.ACTIVITY_STOPPED -> ForegroundTracker.Kind.STOPPED
+                ACTIVITY_DESTROYED_EVENT -> ForegroundTracker.Kind.DESTROYED
+                UsageEvents.Event.DEVICE_SHUTDOWN, UsageEvents.Event.DEVICE_STARTUP -> ForegroundTracker.Kind.RESET
                 else -> continue
             }
-            lastEventTime = ev.timeStamp
+            // Az ugyanabban az ezredmásodpercben keletkezett, már feldolgozott eseményeket kihagyjuk,
+            // az utánuk érkezőket viszont nem (a régi "<=" feltétel ezeket elvesztette).
+            if (ev.timeStamp == previouslySeen && skipSameTime > 0) {
+                skipSameTime--
+                continue
+            }
+            tracker.apply(kind, ev.packageName.orEmpty(), ev.className, ev.timeStamp)
+            if (ev.timeStamp == lastEventTime) eventsAtLastTime++ else {
+                lastEventTime = ev.timeStamp
+                eventsAtLastTime = 1
+            }
         }
+        setForeground(tracker.top())
     }
 
     private fun pollForeground() {
         if (!UsageGuard.allowed(this) || !Settings.canDrawOverlays(this)) return
-        val previous = currentPackage
+        val before = tracker.visiblePackages(System.currentTimeMillis())
         readForeground()
-        if (previous != currentPackage && (SocialUnlockStore.selected(this, previous) ||
-                SocialUnlockStore.selected(this, currentPackage))) refreshCover()
+        val after = tracker.visiblePackages(System.currentTimeMillis())
+        if (before != after && (before + after).any { SocialUnlockStore.selected(this, it) }) refreshCover()
     }
 
-    private fun setForeground(pkg: String, activity: String?) {
-        if (pkg != resumedPackage) {
+    private fun setForeground(pkg: String) {
+        if (pkg.isNotBlank() && pkg != resumedPackage) {
             previousPackage = resumedPackage
             resumedPackage = pkg
-            visibleGrant = null
-            heardPrelude = ""
-            unlockDraft = SocialUnlockDraft()
-            if (unlockOverlay != null) hideCover()
         }
-        resumedClass = activity
         currentPackage = pkg
+    }
+
+    /**
+     * Melyik látható appra vonatkozzanak a szabályok. Lebegő vagy osztott ablaknál a háttérben
+     * látszó korlátozott app is számít, nem csak a legutóbb megnyitott.
+     */
+    private fun chooseMonitored(rules: Restrictions): String {
+        val candidates = if (FocusPrefs.watchFloatingWindows(this)) {
+            tracker.visiblePackages(System.currentTimeMillis())
+        } else listOf(currentPackage)
+        val usable = candidates.filter {
+            it.isNotBlank() && !FocusPrefs.isEssential(this, it) && !QuizDraft.isCameraActive(it)
+        }
+        return usable.firstOrNull { needsAttention(it, rules) } ?: usable.firstOrNull().orEmpty()
+    }
+
+    private fun needsAttention(pkg: String, rules: Restrictions): Boolean =
+        blockedByTimer(pkg, rules) || SocialUnlockStore.limitReached(this, pkg) ||
+            SocialUnlockStore.selected(this, pkg) || (!rules.focusRulesActive && FocusPrefs.blocked(this, pkg))
+
+    private fun graceSecondsLeft(pkg: String): Int {
+        val until = floatingGrace[pkg] ?: return 0
+        val left = until - SystemClock.elapsedRealtime()
+        if (left <= 0L) {
+            floatingGrace.remove(pkg)
+            return 0
+        }
+        return ((left + 999L) / 1000L).toInt()
+    }
+
+    /** Lebegő ablakban futó korlátozott app: kilépéskor 15 mp jár a lebegő ablak bezárására. */
+    private fun allowFloatingExit(pkg: String): Boolean {
+        if (pkg.isBlank() || pkg == currentPackage || !tracker.isVisible(pkg)) return false
+        floatingGrace[pkg] = SystemClock.elapsedRealtime() + FLOATING_GRACE_MS
+        return true
+    }
+
+    private fun showBanner(pkg: String, seconds: Int) {
+        if (bannerPackage != pkg) {
+            hideBanner()
+            bannerPackage = pkg
+            bannerName = SocialUnlockStore.app(this, pkg).name
+        }
+        val text = "$bannerName lebegő ablakban fut. Zárd be $seconds mp-en belül, különben a Fókusz újra lezárja."
+        val existing = bannerText
+        if (banner != null && existing != null) {
+            existing.text = text
+            return
+        }
+        val skin = NativeFokuszLook(this)
+        val label = TextView(this).apply {
+            this.text = text
+            textSize = 15f
+            typeface = skin.body
+            setTextColor(skin.foreground)
+            setBackgroundColor(skin.background)
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+        }
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        )
+        params.gravity = Gravity.TOP
+        try {
+            getSystemService(WindowManager::class.java).addView(label, params)
+            banner = label
+            bannerText = label
+        } catch (_: Exception) {
+            banner = null
+            bannerText = null
+        }
+    }
+
+    private fun hideBanner() {
+        val view = banner ?: return
+        banner = null
+        bannerText = null
+        bannerPackage = ""
+        runCatching { getSystemService(WindowManager::class.java).removeView(view) }
+    }
+
+    private fun publishDiagnostics(pkg: String, floating: Boolean) {
+        diagnostics = ForegroundDiagnostics(
+            top = currentPackage,
+            monitored = pkg,
+            floating = floating,
+            visible = tracker.visiblePackages(System.currentTimeMillis()),
+            events = tracker.recentEvents(),
+        )
     }
 
     private data class Restrictions(
@@ -426,6 +579,7 @@ class FocusService : Service() {
         }
         hideCover()
         val app = SocialUnlockStore.app(this, pkg)
+        val expiredGrant = visibleGrant?.takeIf { expiredMinutes != null && it.packageName == pkg }
         lateinit var overlay: SocialUnlockOverlay
         overlay = SocialUnlockOverlay(this, app, unlockDraft, expiredMinutes,
             onExit = { if (unlockOverlay === overlay) exitUnlock(pkg) },
@@ -438,7 +592,7 @@ class FocusService : Service() {
             },
             onConfirm = { minutes, reason, emergency, approved ->
                 refreshCover()
-                if (unlockOverlay !== overlay || currentPackage != pkg || unlockLeaving) false else {
+                if (unlockOverlay !== overlay || monitoredPackage != pkg || unlockLeaving) false else {
                     val grant = SocialUnlockStore.grant(this, app, minutes, reason, emergency = emergency, approved = approved)
                     if (grant == null) false else {
                         runCatching { SocialTeamEvents.onGrant(this, grant) }
@@ -454,6 +608,7 @@ class FocusService : Service() {
                     unlockLeaving = true
                     SocialUnlockStore.recordCancellation(this)
                     unlockDraft = SocialUnlockDraft()
+                    allowFloatingExit(pkg)
                     runCatching {
                         startActivity(Intent(this, MainActivity::class.java).putExtra("focus_tab", 1)
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
@@ -465,7 +620,8 @@ class FocusService : Service() {
                     hideCover()
                     refreshCover()
                 }
-            })
+            },
+            onOutcome = expiredGrant?.let { grant -> { done: Boolean -> SocialUnlockStore.recordOutcome(this, grant.id, done); Unit } })
         if (expiredMinutes == null) updateUnlockAvailability(overlay, pkg)
         val wm = getSystemService(WindowManager::class.java)
         val params = WindowManager.LayoutParams(
@@ -498,6 +654,12 @@ class FocusService : Service() {
         if (unlockExpiredMinutes == null) SocialUnlockStore.recordCancellation(this)
         unlockDraft = SocialUnlockDraft()
         teamSession.clear()
+        if (allowFloatingExit(pkg)) {
+            // Lebegő ablak: a kezdőképernyőre lépés nem zárná be, ezért időt adunk a bezárására.
+            hideCover()
+            refreshCover()
+            return
+        }
         val rules = restrictions()
         val previous = previousPackage.takeIf { it.isNotBlank() && it != pkg }
         if (previous != null && canReturnTo(previous, rules)) {
@@ -598,6 +760,7 @@ class FocusService : Service() {
         val button = Button(this).apply {
             text = "Fókusz megnyitása"
             setOnClickListener {
+                allowFloatingExit(monitoredPackage)
                 hideCover()
                 val i = Intent(this@FocusService, MainActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -684,7 +847,18 @@ class FocusService : Service() {
         handler.removeCallbacks(expiryPulse)
         background.cancel()
         hideCover()
+        hideBanner()
+        diagnostics = null
         super.onDestroy()
     }
     override fun onBind(intent: Intent?): IBinder? = null
 }
+
+/** Az előtérfigyelés pillanatképe, amelyet a Beállítások diagnosztikai része mutat. */
+internal data class ForegroundDiagnostics(
+    val top: String,
+    val monitored: String,
+    val floating: Boolean,
+    val visible: List<String>,
+    val events: List<String>,
+)

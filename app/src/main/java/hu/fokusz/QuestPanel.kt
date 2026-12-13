@@ -81,6 +81,77 @@ private val QLILAC get() = FokuszAppearance.look.success
     }
 }
 
+/** Napi energiaszint: az extra questek kiválasztását és célját igazítja. */
+@Composable private fun EnergyPicker(onChange: () -> Unit) {
+    val ctx = LocalContext.current
+    var level by remember { mutableStateOf(DailyEnergy.today(ctx)) }
+    var chosen by remember { mutableStateOf(DailyEnergy.chosenToday(ctx)) }
+    QCard() {
+        Text("HOGY VAGY MA?", color = QGREEN, fontWeight = FontWeight.ExtraBold)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (option in EnergyLevel.entries) {
+                androidx.compose.material3.FilterChip(selected = chosen && option == level,
+                    onClick = {
+                        DailyEnergy.set(ctx, option)
+                        level = option
+                        chosen = true
+                        onChange()
+                    },
+                    label = { Text(option.icon + " " + option.label) },
+                    modifier = Modifier.weight(1f))
+            }
+        }
+        Text(if (chosen) level.detail + ". A következő extra questtől érvényes." else "Válassz, és az extra questek ehhez igazodnak.",
+            color = QSOFT, fontSize = 12.sp)
+    }
+}
+
+private const val MIN_MANUAL_REP_MS = 1200L
+
+/** Kamera nélküli számlálás: ismétlésenként egy koppintás, planknél stopper. */
+@Composable private fun ManualWorkoutCounter(quest: Quest, onChange: () -> Unit) {
+    val ctx = LocalContext.current
+    var shown by rememberSaveable(quest.id) { mutableStateOf(false) }
+    var lastTap by remember(quest.id) { mutableStateOf(0L) }
+    var plankRunning by remember(quest.id) { mutableStateOf(false) }
+    var note by remember(quest.id) { mutableStateOf("") }
+    LaunchedEffect(plankRunning, quest.id) {
+        while (plankRunning) {
+            delay(1000L)
+            if (!QuestStore.manualRep(ctx, quest.id)) plankRunning = false
+            onChange()
+        }
+    }
+    if (!shown) {
+        QSecondary("Kamera nélkül számolom") { shown = true }
+        return
+    }
+    Text("KÉZI SZÁMLÁLÁS", color = QSOFT, fontWeight = FontWeight.Bold)
+    if (quest.mode == "plank") {
+        QPrimary(if (plankRunning) "Plank vége" else "Plank indítása") { plankRunning = !plankRunning }
+        Text("Indítsd el, amikor felvetted a plank tartást, és állítsd le, amikor kiengedsz. Másodpercenként számol.",
+            color = QSOFT, fontSize = 12.sp)
+    } else {
+        QPrimary("+1 ismétlés") {
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (now - lastTap < MIN_MANUAL_REP_MS) {
+                note = "Lassabban: egy szabályos ismétlés legalább 1,2 másodperc."
+            } else {
+                lastTap = now
+                note = if (QuestStore.manualRep(ctx, quest.id)) "" else "Ezt az ismétlést most nem lehetett rögzíteni."
+                onChange()
+            }
+        }
+        Text("Minden szabályos ismétlés után egyszer koppints. A kézi számlálás becsületalapú.",
+            color = QSOFT, fontSize = 12.sp)
+    }
+    if (note.isNotBlank()) Text(note, color = QYELLOW, fontSize = 12.sp)
+    QSecondary("Kézi számlálás elrejtése") {
+        plankRunning = false
+        shown = false
+    }
+}
+
 @Composable fun QuestPanel(
     serviceOn: Boolean,
     usageOk: Boolean,
@@ -161,6 +232,7 @@ private val QLILAC get() = FokuszAppearance.look.success
                     color = QSOFT, fontSize = 12.sp)
             }
         }
+        EnergyPicker { update() }
         QCard() {
             Row(verticalAlignment=Alignment.CenterVertically) {
                 Text("VÁLASSZ QUESTET",color=QGREEN,fontWeight=FontWeight.ExtraBold)
@@ -421,7 +493,7 @@ private val QLILAC get() = FokuszAppearance.look.success
                     val workoutDay = LocalDate.now()
                     val reps = QuestStore.reps(ctx)
                     val remainingReps = (quest.goal - reps).coerceAtLeast(0)
-                    Text(if (quest.mode == "plank") "KAMERÁVAL SZÁMOLT MÁSODPERCEK" else "KAMERÁVAL SZÁMOLT ISMÉTLÉSEK", color = QSOFT,
+                    Text(if (quest.mode == "plank") "SZÁMOLT MÁSODPERCEK" else "SZÁMOLT ISMÉTLÉSEK", color = QSOFT,
                         fontWeight = FontWeight.Bold)
                     Text("$reps / ${quest.goal}",
                         color = QWHITE, textAlign = TextAlign.Center,
@@ -458,6 +530,9 @@ private val QLILAC get() = FokuszAppearance.look.success
                     }
                     Text("A felismert ismétlések automatikusan mentődnek. A kamerás felismerést a fényviszonyok és a kamera szöge befolyásolja.",
                         color = QSOFT, fontSize = 12.sp)
+                    if (FocusPrefs.manualWorkouts(ctx)) {
+                        ManualWorkoutCounter(quest) { update() }
+                    }
                 } else {
                     if (p == 0) {
                         Text("A feladat ideje alatt a figyelt közösségi appok nem használhatók. A visszaszámlálást az aktív háttérvédelem futtatja.",
@@ -531,7 +606,7 @@ private val QLILAC get() = FokuszAppearance.look.success
                         Text("Nincs 5 perc az egyenlegeden a kihagyáshoz.", color = QYELLOW)
                     }
                     if (!customUsed) {
-                        Text("Napi 1× lecserélheted az aktuális questet egy saját, 15 perces feladatra. Jutalom: +10 perc. Közben social media tiltás.",
+                        Text("Napi 1× lecserélheted az aktuális questet egy saját, 15 perces feladatra. Jutalom: +${duration(QuestRewards.timed(900))}. Közben social media tiltás.",
                             color = QSOFT)
                         if (!customEditing) {
                             QSecondary("✦  EGYÉNI QUEST HELYETTE") { customEditing = true }
@@ -545,7 +620,7 @@ private val QLILAC get() = FokuszAppearance.look.success
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(15.dp)
                             )
-                            QPrimary("CSERE  ·  15 PERC  →  +10 PERC",
+                            QPrimary("CSERE  ·  15 PERC  →  +${duration(QuestRewards.timed(900)).uppercase()}",
                                 enabled = customTitle.trim().length >= 3) {
                                 if (QuestStore.useCustom(ctx, customTitle)) {
                                     cameraOn = false
@@ -577,7 +652,8 @@ private val QLILAC get() = FokuszAppearance.look.success
             Text(starter1.icon+"  "+starter1.title+": +"+duration(starter1.reward),
                 color=QWHITE)
             Text("↪  3 kihagyás naponta: –5 perc / alkalom", color = QWHITE)
-            Text("✦  1 egyéni csere naponta: 15 perc → +10 perc", color = QWHITE)
+            Text("✦  1 egyéni csere naponta: 15 perc → +${duration(QuestRewards.timed(900))}", color = QWHITE)
+            Text("⏱  Időzített feladat: az idő 3/4-e jár · edzés: ismétlésenként · kézi számlálás: 3/4", color = QWHITE)
             Text("A napi lehetőségek éjfélkor megújulnak. Az extra questek a két kezdő feladat után véletlenszerűen következnek.",
                 color = QSOFT, fontSize = 12.sp)
         }

@@ -56,8 +56,8 @@ internal fun installedScreenApps(context: Context): List<InstalledApp> {
         if (expanded) value = withContext(Dispatchers.IO) { installedScreenApps(context) }
     }
     Text(if (focus) "Ezek a szabályok a fókuszmódra és az egyedi questekre vonatkoznak. Az Alapértelmezett a tantárgy engedélyeit is figyelembe veszi."
-        else "A napi percenkénti korlát és a saját egyenleg fogyasztása egymástól is külön beállítható.")
-    Text("A Classroom mindig elérhető.")
+        else "Appra koppintva egy helyen állíthatod be: kell-e feloldás (idő + indok), fogyassza-e a saját időt, és van-e napi plafonja.")
+    Text("Mindig használható: " + FocusPrefs.alwaysUsable.joinToString(", ") { it.first } + " és a kezdőképernyő.")
     if (limitMessage.isNotBlank()) Text(limitMessage)
     OutlinedButton(onClick = { expanded = !expanded }) {
         Text(if (expanded) "Alkalmazások elrejtése" else "Telepített alkalmazások")
@@ -72,9 +72,13 @@ internal fun installedScreenApps(context: Context): List<InstalledApp> {
                 if (focus) FocusPrefs.focusRule(context, app.pkg).label
                 else {
                     val limit = SocialUsage.dailyLimitMinutes(context, app.pkg)
+                    val unlock = SocialUnlockStore.selected(context, app.pkg)
                     val charge = FocusPrefs.blocked(context, app.pkg)
-                    listOf(if (limit > 0) "$limit perc/nap" else "Nincs napi plafon",
-                        if (charge) "Saját keretből" else "").filter(String::isNotBlank).joinToString(" · ")
+                    listOf(when {
+                        unlock -> "Feloldás kell (idő + indok)"
+                        charge -> "Saját keretből fogy"
+                        else -> "Szabadon használható"
+                    }, if (limit > 0) "$limit perc/nap" else "").filter(String::isNotBlank).joinToString(" · ")
                 }
             }
             OutlinedButton(onClick = { edited = app }, modifier = Modifier.fillMaxWidth()) {
@@ -89,6 +93,8 @@ internal fun installedScreenApps(context: Context): List<InstalledApp> {
     edited?.let { app ->
         var minutes by remember(app) { mutableStateOf(SocialUsage.dailyLimitMinutes(context, app.pkg).toString()) }
         var charge by remember(app) { mutableStateOf(FocusPrefs.blocked(context, app.pkg)) }
+        val wasUnlock = remember(app) { SocialUnlockStore.selected(context, app.pkg) }
+        var unlock by remember(app) { mutableStateOf(wasUnlock) }
         var rule by remember(app) { mutableStateOf(FocusPrefs.focusRule(context, app.pkg)) }
         val value = minutes.toIntOrNull()
         AlertDialog(onDismissRequest = { edited = null }, title = { Text(app.label) }, text = {
@@ -103,9 +109,16 @@ internal fun installedScreenApps(context: Context): List<InstalledApp> {
                         label = { Text("Napi korlát percben (0 = nincs)") }, singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Fogyassza a saját időt", Modifier.weight(1f))
-                        Switch(checked = charge, onCheckedChange = { charge = it })
+                        Text("Megnyitáskor idő és indok kell", Modifier.weight(1f))
+                        Switch(checked = unlock, onCheckedChange = { unlock = it })
                     }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Fogyassza a saját időt", Modifier.weight(1f))
+                        Switch(checked = charge || unlock, enabled = !unlock, onCheckedChange = { charge = it })
+                    }
+                    Text(if (unlock) "Feloldáskor mindig a megadott időre nyílik meg, és közben a saját időd fogy."
+                        else if (charge) "Bármikor megnyitható, amíg van időd; percenként a saját keretedből fogy."
+                        else "Nem fogyaszt időt, csak a napi plafon (ha van) korlátozza.")
                 }
             }
         }, confirmButton = {
@@ -123,6 +136,15 @@ internal fun installedScreenApps(context: Context): List<InstalledApp> {
                         limitMessage = ""
                     }
                     FocusPrefs.setBlocked(context, app.pkg, charge)
+                    if (unlock != wasUnlock) {
+                        val unlockMessage = if (!unlock && SocialTeamRequests.guarded(context)) {
+                            SocialTeamRequests.ask(context, SocialRequestKind.REMOVE, SocialUnlockStore.app(context, app.pkg), 0)
+                        } else if (SocialUnlockStore.setSelected(context, app.pkg, unlock)) {
+                            ""
+                        } else "A feloldási beállítást nem sikerült menteni."
+                        limitMessage = listOf(limitMessage, unlockMessage).filter(String::isNotBlank).joinToString("\n")
+                        FocusService.refreshUnlocks()
+                    }
                 }
                 refresh++
                 edited = null

@@ -93,7 +93,14 @@ private val C get() = FokuszAppearance.look.track
                 modifier = Modifier.fillMaxWidth().height(9.dp).clip(RoundedCornerShape(9.dp)),
                 color = A, trackColor = C)
             Text("Minden 250 XP után új szintet érsz el.", color = M, fontSize = 12.sp)
+            Text(when {
+                ProgressStore.streakShieldActive(ctx) -> "🛡️ Tegnap kimaradtál, de a heti sorozatvédő megtartja a sorozatot – ma teljesíts egy feladatot!"
+                ProgressStore.streakShieldLeftThisWeek(ctx) -> "🛡️ Sorozatvédő: ezen a héten egy kihagyott nap nem szakítja meg a sorozatot."
+                else -> "🛡️ A heti sorozatvédőt már felhasználtad."
+            }, color = M, fontSize = 12.sp)
         }
+        WeeklyReviewCard()
+        CompletionHistoryCard()
         FeatureCard("📊 KÉPERNYŐIDŐ – 7 NAP") {
             Text("A Fókusz által figyelt social appok ténylegesen mért ideje.",
                 color = M, fontSize = 12.sp)
@@ -165,7 +172,6 @@ private val C get() = FokuszAppearance.look.track
     val subjectId = if (phase == 0) selectedSubject.id else FocusPrefs.focusSubjectId(ctx)
     val subjectName = if (phase == 0) selectedSubject.name else FocusPrefs.focusSubjectName(ctx)
     val session = FocusPrefs.focusSessionId(ctx)
-    val calendarWindow = remember(ctx, refresh / 30) { CalendarStore.nextEventMinutes(ctx) }
     val notes = remember(ctx, phase, session) { FocusPrefs.focusNotes(ctx) }
     var note by rememberSaveable(session) { mutableStateOf(FocusPrefs.focusNote(ctx)) }
     var nextStep by rememberSaveable(subjectId, phase) { mutableStateOf(FocusSubjects.nextStep(ctx, subjectId)) }
@@ -201,10 +207,6 @@ private val C get() = FokuszAppearance.look.track
                     FocusDurationChoices(listOf(25, 50, 90), selectedMinutes) { selectedMinutes = it }
                     Text("Jutalom: +${duration(selectedMinutes * 30)} képernyőidő + XP",
                         color = A, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                    if (calendarWindow != null && calendarWindow < selectedMinutes.toLong()) {
-                        Text("A következő naptári eseményed $calendarWindow perc múlva kezdődik.",
-                            color = FokuszAppearance.look.warning, fontSize = 12.sp)
-                    }
                     if (!ready) {
                         Text("A tanuló módhoz aktív háttérvédelem kell.", color = M)
                         SmallSecondary("Védelem és engedélyek", onClick = openTimeTab)
@@ -215,6 +217,14 @@ private val C get() = FokuszAppearance.look.track
                                 refresh++
                             } else startError = "A tanulási blokk előtt fejezd be a futó időzített questet."
                         }
+                        SmallSecondary("Csak 5 perc – halogatás ellen") {
+                            if (FocusPrefs.startFocus(ctx, FocusPrefs.STARTER_SECONDS, selectedSubject)) {
+                                startError = ""
+                                refresh++
+                            } else startError = "A tanulási blokk előtt fejezd be a futó időzített questet."
+                        }
+                        Text("Nincs kedved belekezdeni? 5 perc után eldöntheted, folytatod-e. A kezdés a legnehezebb rész.",
+                            color = M, fontSize = 12.sp)
                     }
                     if (startError.isNotEmpty()) Text(startError, color = FokuszAppearance.look.warning)
                 }
@@ -262,7 +272,14 @@ private val C get() = FokuszAppearance.look.track
                         FocusSubjects.saveNextStep(ctx, subjectId, nextStep)
                     }, modifier = Modifier.fillMaxWidth(), label = { Text("Hol folytatod legközelebb?") },
                         singleLine = true, supportingText = { Text("Egy mondatban. Következő indításkor ezt látod először.") })
-                    FeatureButton("Új tanulási blokk") {
+                    if (FocusPrefs.focusTarget(ctx) == FocusPrefs.STARTER_SECONDS && ready) {
+                        FeatureButton("Belelendültem: folytatom 25 percig") {
+                            FocusPrefs.clearFocus(ctx)
+                            FocusPrefs.startFocus(ctx, 1500, selectedSubject)
+                            refresh++
+                        }
+                    }
+                    SmallSecondary("Új tanulási blokk") {
                         FocusPrefs.clearFocus(ctx)
                         refresh++
                     }
@@ -281,97 +298,197 @@ private val C get() = FokuszAppearance.look.track
 
 @Composable fun OptionsPanel() {
     val ctx = LocalContext.current
-    var refresh by remember { mutableIntStateOf(0) }
     var restored by remember { mutableIntStateOf(0) }
-    val maxTime = remember(refresh) { FocusPrefs.maxBalance(ctx) }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         FokuszHeading("Beállítások")
-        ThemePicker()
-        FeatureCard("⭐ NAPI ALAPQUESTEK BEÁLLÍTÁSA") {
-            key(restored) { BaseQuestSettings() }
+        Text("Koppints egy csoportra a kinyitásához. Minden változás azonnal mentődik és érvénybe lép.",
+            color = M, fontSize = 13.sp)
+
+        SettingsSection("Védelem és engedélyek", "Háttérfigyelés, lebegő ablakok, újraindítás", startOpen = true) {
+            ProtectionCard()
+            FokuszCard {
+                var floating by remember(restored) { mutableStateOf(FocusPrefs.watchFloatingWindows(ctx)) }
+                var restart by remember(restored) { mutableStateOf(FocusPrefs.autoRestart(ctx)) }
+                SettingSwitch("Lebegő és osztott ablakok figyelése",
+                    "Ha egy korlátozott app kis ablakban fut a kezdőképernyő vagy egy másik app fölött, akkor is fogy az idő.",
+                    floating) {
+                    FocusPrefs.setWatchFloatingWindows(ctx, it)
+                    floating = it
+                    FocusService.refreshUnlocks()
+                }
+                SettingSwitch("Automatikus indítás újraindítás után",
+                    "A tanulás, a quest és az időbank újraindítás után is megmarad; ez a háttérvédelmet is újraindítja.",
+                    restart) {
+                    FocusPrefs.setAutoRestart(ctx, it)
+                    restart = it
+                }
+                Text("Xiaomi / HyperOS: a Fókusz alkalmazásinformációs oldalán állíts be korlátozás nélküli akkumulátorhasználatot és automatikus indítást, különben a rendszer leállíthatja a figyelést.",
+                    color = M, fontSize = 12.sp)
+                ForegroundDiagnosticsPanel()
+            }
         }
-        FeatureCard("♟️ SAKKFÓKUSZ (HA KIVÁLASZTOD)") {
-            key(restored) { ChessAccountPanel() }
+
+        SettingsSection("Korlátozott appok", "Appnként: feloldás, saját keret, napi plafon") {
+            FokuszCard {
+                Text("Mindig használható appok", color = A, fontWeight = FontWeight.Bold)
+                for ((name, _) in FocusPrefs.alwaysUsable) Text("✓ $name", color = W)
+                Text("Ezeket semmilyen szabály (feloldás, fókuszmód, quest) nem zárolja. A kezdőképernyő és maga a Fókusz is mindig elérhető.",
+                    color = M, fontSize = 12.sp)
+            }
+            FokuszCard { key(restored) { AppLimitsPanel(focus = false) } }
+            FokuszCard {
+                Text("Közösségi szünet", color = A, fontWeight = FontWeight.Bold)
+                Text("10 perc közösségi használat után 20 másodperc kötelező szünet jön.", color = M, fontSize = 12.sp)
+            }
         }
-        FeatureCard("NAPI ALKALMAZÁSKERETEK") {
-            key(restored) { AppLimitsPanel(focus = false) }
-        }
-        FeatureCard("KÉPERNYŐIDŐ FIGYELMEZTETÉSEK") {
-            var savedWarning by remember { mutableIntStateOf(ScreenTimeAlerts.warningSeconds(ctx)) }
-            var warning by remember { mutableStateOf(savedWarning.toString()) }
-            var automaticTeamTime by remember { mutableStateOf(ScreenTimeAlerts.automaticTeamTime(ctx)) }
-            val threshold = warning.toIntOrNull()
-            OutlinedTextField(value = warning,
-                onValueChange = { warning = it.filter(Char::isDigit).take(9) },
-                label = { Text("Hány másodperccel előbb rezegjen?") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                singleLine = true, modifier = Modifier.fillMaxWidth())
-            Text("A 0 kikapcsolja a jelzést. A 120 két percet jelent.", color = M, fontSize = 12.sp)
-            SmallSecondary("Jelzés mentése", enabled = threshold != null && threshold != savedWarning) {
-                threshold?.let {
-                    ScreenTimeAlerts.setWarningSeconds(ctx, it)
-                    savedWarning = it
+
+        SettingsSection("Feloldás", "Gondolkodási idő, aktív feloldások, pihenőnap, vészkeret") {
+            FokuszCard {
+                var pause by remember(restored) { mutableIntStateOf(FocusPrefs.unlockPauseSeconds(ctx)) }
+                Text("Gondolkodási idő feloldás előtt", color = A, fontWeight = FontWeight.Bold)
+                Text("Ennyi ideig nem lehet feloldani: egy rövid szünet, hogy átgondold, tényleg most kell-e.",
+                    color = M, fontSize = 12.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (seconds in listOf(0, 5, 10, 20)) {
+                        androidx.compose.material3.FilterChip(selected = pause == seconds,
+                            onClick = {
+                                FocusPrefs.setUnlockPauseSeconds(ctx, seconds)
+                                pause = FocusPrefs.unlockPauseSeconds(ctx)
+                            },
+                            label = { Text(if (seconds == 0) "Nincs" else "$seconds mp") })
+                    }
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Közös idő automatikus használata", color = W, modifier = Modifier.weight(1f))
-                Switch(checked = automaticTeamTime, onCheckedChange = {
+            key(restored) { SocialUnlockSettings() }
+            FokuszCard {
+                var refresh by remember { mutableIntStateOf(0) }
+                Text("Vészfeloldás", color = A, fontWeight = FontWeight.Bold)
+                Text("Naponta egyszer legfeljebb 3 perc. Kijelölt appnál a feloldóképernyőn a „Napi vészkeret” lehetőséget válaszd.",
+                    color = M, fontSize = 13.sp)
+                Text("Szigorú fókuszidő vagy egyéni quest közben a tiltás érvényben marad.", color = M, fontSize = 12.sp)
+                key(refresh) {
+                    if (FocusPrefs.emergencyActive(ctx)) {
+                        Text("Aktív: még " + clock(FocusPrefs.emergencyLeft(ctx)), color = A)
+                    } else if (FocusPrefs.emergencyAvailable(ctx)) {
+                        SmallSecondary(if (SocialUnlockStore.hasSelectedApps(ctx)) "Vészfeloldás a többi apphoz" else "3 perces vészfeloldás") {
+                            FocusPrefs.activateEmergency(ctx)
+                            refresh++
+                        }
+                    } else Text("A mai vészfeloldást már elhasználtad.", color = M)
+                }
+            }
+        }
+
+        SettingsSection("Questek és edzés", "Napi alapquestek, sakkfiókok, kamera nélküli edzés") {
+            FeatureCard("Napi alapquestek") { key(restored) { BaseQuestSettings() } }
+            FeatureCard("Sakkfiókok") { key(restored) { ChessAccountPanel() } }
+            FokuszCard {
+                var manual by remember(restored) { mutableStateOf(FocusPrefs.manualWorkouts(ctx)) }
+                SettingSwitch("Edzés kamera nélkül is",
+                    "Az edzős questeknél a kamerás számláló mellett kézi számlálás is választható. Az AI-edző külön jutalma továbbra is csak kamerával jár.",
+                    manual) {
+                    FocusPrefs.setManualWorkouts(ctx, it)
+                    manual = it
+                }
+            }
+        }
+
+        SettingsSection("Időkeret és jutalmak", "Jutalomplafon, figyelmeztetés, közös idő") {
+            FokuszCard {
+                var maxTime by remember(restored) { mutableIntStateOf(FocusPrefs.maxBalance(ctx)) }
+                Text("Normál jutalmak plafonja", color = A, fontWeight = FontWeight.Bold)
+                Text("A quest-, tanulási és edzésjutalmak eddig növelhetik az egyenleget. A játékok nyereményére és az időbankból kivett percekre nem vonatkozik.",
+                    color = M, fontSize = 12.sp)
+                for (row in listOf(1, 2, 3, 4, 6).chunked(3)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        for (hours in row) {
+                            androidx.compose.material3.FilterChip(selected = maxTime == hours * 3600,
+                                onClick = {
+                                    FocusPrefs.setMaxBalance(ctx, hours * 3600)
+                                    maxTime = FocusPrefs.maxBalance(ctx)
+                                },
+                                label = { Text("$hours óra") })
+                        }
+                    }
+                }
+                if (maxTime !in listOf(1, 2, 3, 4, 6).map { it * 3600 }) {
+                    Text("Jelenlegi egyéni érték: ${duration(maxTime)}", color = M, fontSize = 12.sp)
+                }
+            }
+            FokuszCard {
+                var savedWarning by remember(restored) { mutableIntStateOf(ScreenTimeAlerts.warningSeconds(ctx)) }
+                Text("Figyelmeztetés fogyó időnél", color = A, fontWeight = FontWeight.Bold)
+                Text("Rezgés, amikor ennyi idő marad a saját keretedből.", color = M, fontSize = 12.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (seconds in listOf(0, 60, 120, 300)) {
+                        androidx.compose.material3.FilterChip(selected = savedWarning == seconds,
+                            onClick = {
+                                ScreenTimeAlerts.setWarningSeconds(ctx, seconds)
+                                savedWarning = ScreenTimeAlerts.warningSeconds(ctx)
+                            },
+                            label = { Text(if (seconds == 0) "Ki" else "${seconds / 60} perc") })
+                    }
+                }
+                if (savedWarning !in listOf(0, 60, 120, 300)) {
+                    Text("Jelenlegi egyéni érték: ${duration(savedWarning)}", color = M, fontSize = 12.sp)
+                }
+            }
+            FokuszCard {
+                Text("Időbank kamata", color = A, fontWeight = FontWeight.Bold)
+                Text("A bank naponta legfeljebb 10%-ot kamatozik, de legfeljebb az aznap feladatokkal szerzett idő felét és legfeljebb 30 percet. Feladat nélküli napon nincs kamat, a megtakarítás viszont megmarad.",
+                    color = M, fontSize = 12.sp)
+            }
+            FokuszCard {
+                var automaticTeamTime by remember(restored) { mutableStateOf(ScreenTimeAlerts.automaticTeamTime(ctx)) }
+                SettingSwitch("Közös idő automatikus használata",
+                    "Kikapcsolva a Fókusz alkalmanként legfeljebb 5 perc közös időt ajánl fel, és rákérdez.",
+                    automaticTeamTime) {
                     ScreenTimeAlerts.setAutomaticTeamTime(ctx, it)
                     automaticTeamTime = it
-                })
-            }
-            Text("Ha kikapcsolod, a Fókusz alkalmanként legfeljebb 5 perc közös időt ajánl fel.",
-                color = M, fontSize = 12.sp)
-        }
-        FeatureCard("⌛ NORMÁL JUTALMAK PLAFONJA") {
-            Text("A szokásos questjutalmak összegét korlátozhatod. A játékok nyereményére és az időbankból kivett percekre ez a 4–6 órás plafon már nem vonatkozik.",
-                color = M, fontSize = 12.sp)
-            for (hours in listOf(1,2,3,4,6)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(hours.toString() + " óra", color = W, modifier = Modifier.weight(1f))
-                    Checkbox(checked = maxTime == hours*3600,
-                        onCheckedChange = { if (it) {FocusPrefs.setMaxBalance(ctx,hours*3600);refresh++} })
                 }
             }
         }
-        FeatureCard("🚨 VÉSZFELOLDÁS") {
-            Text("Naponta egyszer legfeljebb 3 perc. Kijelölt közösségi appnál a feloldóképernyőn válaszd a „Napi vészkeret” lehetőséget.",
-                color = M)
-            Text("Szigorú fókuszidő vagy egyéni quest közben a tiltás érvényben marad.", color = M)
-            if (FocusPrefs.emergencyActive(ctx)) {
-                Text("Aktív: még " + clock(FocusPrefs.emergencyLeft(ctx)),color = A)
-            } else if (FocusPrefs.emergencyAvailable(ctx)) {
-                FeatureButton(if (SocialUnlockStore.hasSelectedApps(ctx)) "VÉSZFELOLDÁS A TÖBBI APPHOZ" else "3 PERCES VÉSZFELOLDÁS") {
-                    FocusPrefs.activateEmergency(ctx);refresh++
+
+        SettingsSection("Megjelenés és visszajelzések", "Dizájn, rezgés, vicces üzenetek") {
+            ThemePicker()
+            FokuszCard {
+                var vibrations by remember(restored) { mutableStateOf(FocusPrefs.vibrations(ctx)) }
+                var jokes by remember(restored) { mutableStateOf(SocialUnlockStore.jokes(ctx)) }
+                SettingSwitch("Rezgés", "Fogyó időnél és egy perccel a feloldás lejárta előtt.", vibrations) {
+                    FocusPrefs.setVibrations(ctx, it)
+                    vibrations = it
                 }
-            } else Text("A mai vészfeloldást már elhasználtad.", color = M)
-        }
-        FeatureCard("🔄 MEGSZAKÍTÁSVÉDELEM") {
-            Text("A folyamatban lévő tanulás, quest és időbank az újraindítás után is megmarad. A rendszer engedélyével a Fókusz a háttérvédelmet is újraindíthatja.",
-                color=M,fontSize=12.sp)
-            Row(verticalAlignment=Alignment.CenterVertically) {
-                Text("Automatikus indítás újraindítás után",
-                    modifier=Modifier.weight(1f),color=W,fontSize=13.sp)
-                Switch(checked=FocusPrefs.autoRestart(ctx),
-                    onCheckedChange={FocusPrefs.setAutoRestart(ctx,it);refresh++})
-            }
-            Text("Egyes Android/HyperOS verziók blokkolhatják az automatikus indulást. Ilyenkor az alkalmazás értesítéssel kéri a kézi újraindítást.",
-                color=M,fontSize=11.sp)
-        }
-        FeatureCard("BIZTONSÁGI MENTÉS") {
-            BackupPanel {
-                FokuszAppearance.load(ctx)
-                refresh++
-                restored++
+                var summary by remember(restored) { mutableStateOf(DailySummary.enabled(ctx)) }
+                SettingSwitch("Esti összegzés 21:00-kor", "Értesítés a napról: feladatok, szerzett idő, közösségi használat.", summary) {
+                    DailySummary.setEnabled(ctx, it)
+                    summary = it
+                }
+                Text("Gyorsindítás: húzd le az értesítési sávot, szerkeszd a csempéket, és add hozzá a „Fókusz 25 perc” csempét.",
+                    color = M, fontSize = 12.sp)
+                SettingSwitch("Vicces üzenetek", "A feloldóképernyőn; kikapcsolva visszafogottabb a hangnem.", jokes) {
+                    SocialUnlockStore.setJokes(ctx, it)
+                    jokes = it
+                }
+                Text("Az animációkat a telefon „Animációk eltávolítása” kisegítő beállítása kikapcsolja.",
+                    color = M, fontSize = 12.sp)
             }
         }
-        FeatureCard("🛡️ ADATVÉDELEM") {
-            Text("A questek, XP, statisztikák, naptári események és beállítások a telefonon maradnak. A telefon naptárát csak külön engedéllyel olvassuk.",
-                color = M)
-            Text("Az online sakkellenőrzés a megadott nyilvános felhasználónevet használja. A kameraelemzés helyben fut.",
-                color = M)
-            Text("A Fókusz saját fejlesztésű app, nem rendszerkomponens. A tiltás nem megkerülhetetlen.",
-                color = M)
+
+        SettingsSection("Mentés és adatvédelem", "Biztonsági mentés, visszaállítás, adatkezelés") {
+            FeatureCard("Biztonsági mentés") {
+                BackupPanel {
+                    FokuszAppearance.load(ctx)
+                    restored++
+                }
+            }
+            FeatureCard("Adatvédelem") {
+                Text("A questek, XP, statisztikák, naptári események és beállítások a telefonon maradnak. A telefon naptárát csak külön engedéllyel olvassuk.",
+                    color = M)
+                Text("Az online sakkellenőrzés a megadott nyilvános felhasználónevet használja. A kameraelemzés helyben fut.",
+                    color = M)
+                Text("A Fókusz saját fejlesztésű app, nem rendszerkomponens. A tiltás nem megkerülhetetlen.",
+                    color = M)
+            }
         }
     }
 }

@@ -50,8 +50,10 @@ import androidx.compose.ui.unit.sp
         Text(if (mode == "plank") "Kitartott másodpercek: $count" else "Szabályosnak érzékelt ismétlések: $count",
             color = FokuszAppearance.look.link, fontWeight = FontWeight.Bold, fontSize = 18.sp)
         val unit = if (mode == "plank") "minden kitartott másodpercért" else "minden elfogadott ismétlésért"
-        Text("+${CoachRewards.secondsPerRep(ctx, mode)} mp $unit az egyenlegplafonig.",
+        Text("+${CoachRewards.secondsPerRep(ctx, mode)} mp $unit, naponta legfeljebb ${CoachRewards.DAILY_CAP_SECONDS / 60} perc.",
             color=FokuszAppearance.look.warning,fontSize=14.sp,fontWeight=FontWeight.Bold)
+        Text("Mai AI-edzős keretből még: ${duration(CoachRewards.leftToday(ctx))}",
+            color=FokuszAppearance.look.muted,fontSize=12.sp)
         if (rewardNote.isNotBlank()) Text(rewardNote,color=FokuszAppearance.look.link,
             fontWeight=FontWeight.Bold)
         if (!running) {
@@ -68,8 +70,11 @@ import androidx.compose.ui.unit.sp
             WorkoutCamera(key = "coach_$mode", session = "coach_$mode", mode = mode) {
                 val result=CoachRewards.recognized(ctx,mode)
                 count=result.count
-                rewardNote = if (result.awarded > 0) "✦ +${result.awarded} mp képernyőidő!"
-                    else "Elérted a képernyőidő-egyenleg plafonját."
+                rewardNote = when {
+                    result.awarded > 0 -> "✦ +${result.awarded} mp képernyőidő!"
+                    result.dailyCapReached -> "Elérted az AI-edző mai jutalomkeretét. Az ismétlések a statisztikába továbbra is számítanak."
+                    else -> "Elérted a képernyőidő-egyenleg plafonját."
+                }
                 sessionCount += 1
                 sessionCount
             }

@@ -19,55 +19,56 @@ data class Quest(
 )
 
 object QuestStore {
-    private fun t(id: Int, title: String, detail: String, icon: String, minutes: Int, reward: Int) =
-        Quest(id, title, detail, icon, QuestKind.TIMED, minutes * 60, reward * 60)
-    private fun p(id: Int, title: String, count: Int, reward: Int) =
-        Quest(id, title, "Állítsd a kamerát oldalra úgy, hogy az egyik vállad, könyököd és csuklód jól látszódjon. Az ismétléshez engedd le, majd nyomd fel magad.", "💪", QuestKind.PUSHUPS, count, reward * 60)
+    // A jutalmat az egységes szabály számolja (QuestRewards), nem tételenként rögzített érték.
+    private fun t(id: Int, title: String, detail: String, icon: String, minutes: Int) =
+        Quest(id, title, detail, icon, QuestKind.TIMED, minutes * 60, QuestRewards.timed(minutes * 60))
+    private fun p(id: Int, title: String, count: Int) =
+        Quest(id, title, "Állítsd a kamerát oldalra úgy, hogy az egyik vállad, könyököd és csuklód jól látszódjon, vagy számold kézzel. Az ismétléshez engedd le, majd nyomd fel magad.", "💪", QuestKind.PUSHUPS, count, QuestRewards.exercise("pushups", count))
 
-    private fun e(id: Int, title: String, count: Int, reward: Int, mode: String) =
-        Quest(id, title, "Kamerás gyakorlat, testhelyzet-ellenőrzéssel és hangos visszajelzéssel.", "🏋️", QuestKind.EXERCISE, count, reward * 60, mode)
+    private fun e(id: Int, title: String, count: Int, mode: String) =
+        Quest(id, title, "Gyakorlat kamerás testhelyzet-ellenőrzéssel vagy kézi számlálással.", "🏋️", QuestKind.EXERCISE, count, QuestRewards.exercise(mode, count), mode)
 
     val all = listOf(
-        p(1, "20 szabályos fekvőtámasz", 20, 10),
-        t(2, "Takaríts ki egy szobarészt", "Rakj rendet, törölj port vagy pakolj el egy kijelölt részen.", "🧹", 20, 20),
-        t(3, "Tanulj koncentráltan", "Tanulj megszakítás nélkül egy tantárgyat, és jegyzetelj.", "📚", 20, 15),
-        t(4, "Menj ki kosarazni", "Mozogj és gyakorolj a pályán, az időzítő közben is fut.", "🏀", 25, 20),
-        t(5, "Sétálj a szabadban", "Tegyél egy nagyobb sétát a friss levegőn.", "🚶", 25, 15),
-        t(6, "Olvass egy könyvet", "Olvass figyelmesen, telefon nélkül.", "📖", 15, 10),
-        t(7, "Rakj rendet az asztalodon", "A felesleges dolgok kerüljenek a helyükre.", "🗂️", 10, 9),
-        p(8, "10 szabályos fekvőtámasz", 10, 6),
-        e(9, "20 guggolás", 20, 8, "squats"),
-        e(10, "12 kitörés", 12, 10, "lunges"),
-        e(11, "30 másodperc plank", 30, 10, "plank"),
-        t(12, "Házi feladat megoldása", "Dolgozz a házi feladatodon, ne csak olvasgasd.", "✏️", 25, 20),
-        t(13, "Német vagy angol gyakorlás", "Tanulj szavakat, olvass vagy oldj meg feladatokat.", "🌍", 15, 12),
-        t(14, "Szókártyázás", "Ismételj és teszteld magad szókártyákkal.", "🃏", 20, 15),
-        t(15, "Matematikai feladatok", "Oldj meg több feladatot, és ellenőrizd a lépéseidet.", "🔢", 20, 15),
-        t(16, "Fizikafeladatok", "Számolj, készíts ábrát vagy vezesd le a megoldást.", "⚛️", 20, 15),
-        t(17, "Rendezz el egy polcot", "Válogasd át, tisztítsd meg és rendezd el a tárgyakat.", "📦", 15, 12),
-        t(18, "Hajtogass ruhákat", "Hajtogass, válogass és pakolj a szekrénybe.", "👕", 15, 10),
-        t(19, "Mosogass el", "Tisztítsd meg az edényeket és a konyhapultot.", "🍽️", 15, 10),
-        t(20, "Válogasd szét a hulladékot", "Gyűjtsd össze és rendezd a szelektív hulladékot.", "♻️", 15, 10),
-        t(21, "Portalaníts", "Törölj át néhány bútort és a nehezen elérhető helyeket.", "✨", 15, 10),
-        t(22, "Porszívózz fel", "Porszívózz fel egy vagy több helyiséget.", "🧼", 20, 15),
-        t(23, "Pakold be a táskádat", "Készülj elő a holnapi napra, rendezd a felszerelést.", "🎒", 10, 7),
-        t(24, "Tisztítsd meg a munkaterületed", "Töröld át az asztalt, egeret és billentyűzetet.", "🖥️", 10, 7),
-        t(25, "Rendezd a könyveidet", "Csoportosítsd a tankönyveket és füzeteket.", "📕", 15, 11),
-        t(26, "Gyakorold a labdavezetést", "Kosárlabdával gyakorolj többféle labdavezetést.", "🏀", 15, 10),
-        t(27, "Kosárlabda: dobások", "Gyakorolj kosárra dobást, különböző helyzetekből.", "⛹️", 15, 12),
-        t(28, "Biciklizz egyet", "Tegyél egy biztonságos kerékpáros kört.", "🚲", 20, 12),
-        t(29, "Nyújts és lazíts", "Végezz könnyű, fájdalommentes nyújtásokat.", "🧘", 15, 10),
-        t(30, "Mozgasd át magad", "Könnyű ízületi és mobilizáló gyakorlatok.", "🤸", 10, 7),
-        t(31, "Táncolj vagy tornázz", "Mozogj zenére vagy végezz egy könnyű tornát.", "🎵", 15, 10),
-        t(32, "Légzés és relaxáció", "Lazíts, lélegezz nyugodtan, pihenj a képernyőtől.", "🌿", 15, 10),
-        t(33, "Séta lépcsőkkel", "Sétálj, és ha biztonságos, használj lépcsőket is.", "👟", 12, 9),
-        t(34, "Rajzolj valamit", "Készíts egy részletes rajzot vagy vázlatot.", "🎨", 20, 12),
-        t(35, "Írj naplót", "Fogalmazz meg néhány gondolatot vagy mai célt.", "📝", 15, 10),
-        t(36, "Tanulj egy új készséget", "Gyakorolj hangszeren, kézműveskedj vagy építs valamit.", "🧩", 20, 12),
-        t(37, "Készíts egy uzsonnát", "Készíts egy egyszerű ételt, majd takaríts el.", "🥪", 20, 15),
-        t(38, "Gondozd a növényeket", "Öntözz szükség szerint, és rendezd a környezetüket.", "🪴", 15, 10),
-        t(39, "Rendezd a digitális fájljaidat", "Rendszerezd a dokumentumokat és a tanulási mappákat.", "📁", 20, 12),
-        t(40, "Telefonmentes pihenő", "Nézz ki az ablakon, olvasgass vagy csak pihenj.", "☀️", 10, 8)
+        p(1, "20 szabályos fekvőtámasz", 20),
+        t(2, "Takaríts ki egy szobarészt", "Rakj rendet, törölj port vagy pakolj el egy kijelölt részen.", "🧹", 20),
+        t(3, "Tanulj koncentráltan", "Tanulj megszakítás nélkül egy tantárgyat, és jegyzetelj.", "📚", 20),
+        t(4, "Menj ki kosarazni", "Mozogj és gyakorolj a pályán, az időzítő közben is fut.", "🏀", 25),
+        t(5, "Sétálj a szabadban", "Tegyél egy nagyobb sétát a friss levegőn.", "🚶", 25),
+        t(6, "Olvass egy könyvet", "Olvass figyelmesen, telefon nélkül.", "📖", 15),
+        t(7, "Rakj rendet az asztalodon", "A felesleges dolgok kerüljenek a helyükre.", "🗂️", 10),
+        p(8, "10 szabályos fekvőtámasz", 10),
+        e(9, "20 guggolás", 20, "squats"),
+        e(10, "12 kitörés", 12, "lunges"),
+        e(11, "30 másodperc plank", 30, "plank"),
+        t(12, "Házi feladat megoldása", "Dolgozz a házi feladatodon, ne csak olvasgasd.", "✏️", 25),
+        t(13, "Német vagy angol gyakorlás", "Tanulj szavakat, olvass vagy oldj meg feladatokat.", "🌍", 15),
+        t(14, "Szókártyázás", "Ismételj és teszteld magad szókártyákkal.", "🃏", 20),
+        t(15, "Matematikai feladatok", "Oldj meg több feladatot, és ellenőrizd a lépéseidet.", "🔢", 20),
+        t(16, "Fizikafeladatok", "Számolj, készíts ábrát vagy vezesd le a megoldást.", "⚛️", 20),
+        t(17, "Rendezz el egy polcot", "Válogasd át, tisztítsd meg és rendezd el a tárgyakat.", "📦", 15),
+        t(18, "Hajtogass ruhákat", "Hajtogass, válogass és pakolj a szekrénybe.", "👕", 15),
+        t(19, "Mosogass el", "Tisztítsd meg az edényeket és a konyhapultot.", "🍽️", 15),
+        t(20, "Válogasd szét a hulladékot", "Gyűjtsd össze és rendezd a szelektív hulladékot.", "♻️", 15),
+        t(21, "Portalaníts", "Törölj át néhány bútort és a nehezen elérhető helyeket.", "✨", 15),
+        t(22, "Porszívózz fel", "Porszívózz fel egy vagy több helyiséget.", "🧼", 20),
+        t(23, "Pakold be a táskádat", "Készülj elő a holnapi napra, rendezd a felszerelést.", "🎒", 10),
+        t(24, "Tisztítsd meg a munkaterületed", "Töröld át az asztalt, egeret és billentyűzetet.", "🖥️", 10),
+        t(25, "Rendezd a könyveidet", "Csoportosítsd a tankönyveket és füzeteket.", "📕", 15),
+        t(26, "Gyakorold a labdavezetést", "Kosárlabdával gyakorolj többféle labdavezetést.", "🏀", 15),
+        t(27, "Kosárlabda: dobások", "Gyakorolj kosárra dobást, különböző helyzetekből.", "⛹️", 15),
+        t(28, "Biciklizz egyet", "Tegyél egy biztonságos kerékpáros kört.", "🚲", 20),
+        t(29, "Nyújts és lazíts", "Végezz könnyű, fájdalommentes nyújtásokat.", "🧘", 15),
+        t(30, "Mozgasd át magad", "Könnyű ízületi és mobilizáló gyakorlatok.", "🤸", 10),
+        t(31, "Táncolj vagy tornázz", "Mozogj zenére vagy végezz egy könnyű tornát.", "🎵", 15),
+        t(32, "Légzés és relaxáció", "Lazíts, lélegezz nyugodtan, pihenj a képernyőtől.", "🌿", 15),
+        t(33, "Séta lépcsőkkel", "Sétálj, és ha biztonságos, használj lépcsőket is.", "👟", 12),
+        t(34, "Rajzolj valamit", "Készíts egy részletes rajzot vagy vázlatot.", "🎨", 20),
+        t(35, "Írj naplót", "Fogalmazz meg néhány gondolatot vagy mai célt.", "📝", 15),
+        t(36, "Tanulj egy új készséget", "Gyakorolj hangszeren, kézműveskedj vagy építs valamit.", "🧩", 20),
+        t(37, "Készíts egy uzsonnát", "Készíts egy egyszerű ételt, majd takaríts el.", "🥪", 20),
+        t(38, "Gondozd a növényeket", "Öntözz szükség szerint, és rendezd a környezetüket.", "🪴", 15),
+        t(39, "Rendezd a digitális fájljaidat", "Rendszerezd a dokumentumokat és a tanulási mappákat.", "📁", 20),
+        t(40, "Telefonmentes pihenő", "Nézz ki az ablakon, olvasgass vagy csak pihenj.", "☀️", 10)
     )
     private val byId = all.associateBy { it.id }
     private val random = SecureRandom()
@@ -165,11 +166,11 @@ object QuestStore {
                 val seconds = s.getInt("customSeconds", 900)
                 Quest(-103, s.getString("customName", "Saját feladat") ?: "Saját feladat",
                     "${duration(seconds)} megszakítás nélküli egyéni tevékenység. Közben a figyelt közösségi appok zárolva vannak.",
-                    "✦", QuestKind.TIMED, seconds, customReward(seconds))
+                    "✦", QuestKind.TIMED, seconds, QuestRewards.timed(seconds))
             }
             EXTRA -> byId[s.getInt("extraId", -1)]?.let { original ->
                 val adjusted=s.getInt("extraGoal",original.goal)
-                original.copy(goal=adjusted)
+                original.copy(goal=adjusted, reward=QuestRewards.forQuest(original.kind, original.mode, adjusted))
             }
             else -> null
         }
@@ -185,7 +186,7 @@ object QuestStore {
     }
 
     private fun setActive(c: Context, item: String) {
-        sp(c).edit().putString("active", item).putInt("phase", 0)
+        sp(c).edit().putString("active", item).putInt("phase", 0).putBoolean("manualUsed", false)
             .putInt("reps", 0).putLong("elapsed", 0L).putLong("last", 0L)
             .putString("result", "").commit()
     }
@@ -232,8 +233,7 @@ object QuestStore {
         if (bag.isEmpty()) {
             val weekend = java.time.LocalDate.now().dayOfWeek.value >= 6
             val daytime = java.time.LocalTime.now().hour in 8..19
-            val schoolDay = CalendarStore.schoolEventToday(c) || !weekend
-            val busySoon = CalendarStore.busySoon(c)
+            val schoolDay = !weekend
             val exercisesThisWeek=ProgressStore.weekReps(c)
             val priorDays=ProgressStore.recent(c,7)
             val heavierDay=priorDays.lastOrNull()?.exercises ?: 0
@@ -242,8 +242,7 @@ object QuestStore {
                 val moving = q.kind==QuestKind.EXERCISE || q.kind==QuestKind.PUSHUPS ||
                     q.id in setOf(4, 5, 26, 27, 28, 29, 30, 31, 33)
                 q to (random.nextInt(100) + when {
-                    busySoon && longQuest -> -180
-                    busySoon && !longQuest -> 70
+                    schoolDay && longQuest && java.time.LocalTime.now().hour >= 20 -> -60
                     schoolDay && q.id in setOf(3, 7, 12, 13, 14, 15, 16, 23, 24, 25) -> 55
                     weekend && daytime && moving -> 45
                     !daytime && q.id in setOf(4,5,26,27,28,33) -> -100
@@ -255,7 +254,13 @@ object QuestStore {
             bag.addAll(prioritized)
             if (bag.size > 1 && bag.first() == old) bag.add(bag.removeAt(0))
         }
-        val id = bag.removeAt(0)
+        // Az energiaszint a zsák első néhány eleméből választja a legjobban illőt.
+        val energy = DailyEnergy.today(c)
+        val window = bag.take(6)
+        val pick = window.indices.maxByOrNull { index ->
+            DailyEnergy.fit(byId.getValue(window[index]), energy) - index * 5
+        } ?: 0
+        val id = bag.removeAt(pick)
         val base=byId.getValue(id)
         val activities=ProgressStore.recent(c,7)
         val completed=activities.sumOf { it.tasks }
@@ -266,11 +271,11 @@ object QuestStore {
                 else -> base.goal
             }
             else -> base.goal
-        }
+        }.let { DailyEnergy.adjustGoal(base, it, energy) }
         s.edit().putInt("extraId", id).putInt("extraGoal",target)
             .putString("bag", bag.joinToString(",")).commit()
         setActive(c, EXTRA)
-        return base.copy(goal=target)
+        return base.copy(goal=target, reward=QuestRewards.forQuest(base.kind, base.mode, target))
     }
 
     /** A két napi kezdő quest után jöhetnek csak extra feladatok. */
@@ -296,7 +301,21 @@ object QuestStore {
         return finish(c, q.reward, q.goal.toString() + " sakkparti ellenőrizve: +" + duration(q.reward))
     }
 
-    /** Fekvő és extra fekvő quest: csak a kamerás mozgásfelismerés hívhatja. */
+    /**
+     * Kamera nélküli, kézi számlálás (a Beállításokban kikapcsolható). Igaz, ha az ismétlést
+     * elfogadtuk. A jutalom ugyanaz, a kivonatban "kamera nélkül" megjegyzéssel jelenik meg.
+     */
+    @Synchronized fun manualRep(c: Context, id: Int): Boolean {
+        if (!FocusPrefs.manualWorkouts(c)) return false
+        val q = current(c) ?: return false
+        if (q.id != id || (q.kind != QuestKind.PUSHUPS && q.kind != QuestKind.EXERCISE) || phase(c) != 0) return false
+        val before = reps(c)
+        if (!sp(c).edit().putBoolean("manualUsed", true).commit()) return false
+        rep(c, id)
+        return reps(c) > before
+    }
+
+    /** Edzős quest egy ismétlése: a kamerás felismerés vagy a kézi számlálás hívja. */
     @Synchronized fun rep(c: Context, id: Int): Boolean {
         val q = current(c) ?: return false
         if (q.id != id || (q.kind != QuestKind.PUSHUPS && q.kind != QuestKind.EXERCISE) || phase(c) != 0) return false
@@ -313,7 +332,7 @@ object QuestStore {
         return activateCustom(c, name.trim(), 900, active(c))
     }
 
-    fun customReward(seconds: Int): Int = seconds * 2 / 3
+    fun customReward(seconds: Int): Int = QuestRewards.timed(seconds)
 
     @Synchronized internal fun startTemplate(c: Context, template: QuestTemplate): Boolean {
         if (customUsed(c) || phase(c) == 1 || FocusPrefs.focusLocked(c)) return false
@@ -433,16 +452,17 @@ object QuestStore {
         if (q?.kind == QuestKind.TIMED) {
             BossActivities.forQuest(q, baseChoice)?.let { BossProgress.add(c, it, q.goal) }
         }
-        val adjustedReward = if (FocusPrefs.focusLocked(c) &&
-            q?.mode in setOf("pushups","squats","plank") &&
-            q?.kind in setOf(QuestKind.PUSHUPS,QuestKind.EXERCISE)) reward*2
-            else reward
+        val workout = q?.kind in setOf(QuestKind.PUSHUPS,QuestKind.EXERCISE)
+        val manualCounted = workout && sp(c).getBoolean("manualUsed", false)
+        // Fókuszblokk közbeni edzés dupla jutalom (3.8-tól a kitörés is); kézi számlálásnál 3/4.
+        val focusBonus = if (workout && FocusPrefs.focusLocked(c)) reward*2 else reward
+        val adjustedReward = if (manualCounted) QuestRewards.manual(focusBonus) else focusBonus
         val studyIds = setOf(3, 6, 12, 13, 14, 15, 16)
         val studyStarter = a in listOf(CHESS, PUSH) &&
             sp(c).getInt(if (a == CHESS) "base0" else "base1", -1) in setOf(5, 6, 8, 9, 10)
         val statsType = if (q?.kind == QuestKind.TIMED && (q.id in studyIds || studyStarter)) "STUDY"
             else if (q?.kind == QuestKind.TIMED) "OTHER" else q?.kind?.name ?: "OTHER"
-        val reason = q?.title?.let { "Questjutalom: $it" } ?: "Questjutalom"
+        val reason = (q?.title?.let { "Questjutalom: $it" } ?: "Questjutalom") + if (manualCounted) " (kamera nélkül, 3/4)" else ""
         val credited = if (statsType == "STUDY") Store.addStudyReward(c, adjustedReward, reason)
             else Store.credit(c, adjustedReward, reason)
         val completedTitle = when (q?.kind) {

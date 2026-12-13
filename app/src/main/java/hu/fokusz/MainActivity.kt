@@ -215,8 +215,9 @@ class MainActivity : ComponentActivity() {
                                  onShareConsumed: (String) -> Unit = {}) {
     val ctx = LocalContext.current
     val version = remember(ctx) { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }
-    var tab by rememberSaveable { mutableStateOf(0) }
-    LaunchedEffect(openTab, openTabRevision) { if (openTab in 0..12) tab = openTab }
+    var tab by rememberSaveable { mutableStateOf(2) }
+    // A 7-es fül a megszűnt naptár volt; régi értesítésekből a Képernyőidőre visz.
+    LaunchedEffect(openTab, openTabRevision) { if (openTab in 0..12) tab = if (openTab == 7) 2 else openTab }
     LaunchedEffect(quizShare?.id) { if (quizShare != null) tab = 11 }
     var bal by remember { mutableStateOf(Store.bal(ctx)) }
     var isRunning by remember { mutableStateOf(FocusService.isRunning) }
@@ -427,7 +428,6 @@ class MainActivity : ComponentActivity() {
                         Triple(4,"◎","AI-edző"),
                         Triple(5,"◉","Fókuszmód"),
                         Triple(6,"⚙","Beállítások"),
-                        Triple(7,"▦","Naptár"),
                         Triple(8,"🔥","Duolingo"),
                         Triple(9,"👥","Csapatok"),
                         Triple(10,"📚","Xeropan"),
@@ -481,7 +481,7 @@ class MainActivity : ComponentActivity() {
                 Text("☰  MENÜ",fontWeight=FontWeight.Bold)
             }
             Text(listOf("Gambling","Questek","Képernyőidő","Statisztika",
-                "AI-edző","Fókuszmód","Beállítások","Naptár","Duolingo","Csapatok","Xeropan",
+                "AI-edző","Fókuszmód","Beállítások","Fókusz","Duolingo","Csapatok","Xeropan",
                 "Kvíz fotózása","Időbank").getOrElse(tab) { "Fókusz" },
                 color=White,fontWeight=FontWeight.Bold, fontSize=15.sp)
         }
@@ -702,64 +702,16 @@ class MainActivity : ComponentActivity() {
             QuestPanel(isRunning, usageOk, overlayOk, { tab = 2 }, { tab = 6 })
         } else if (tab == 2) {
             ScreenTimeOverview(bal, isRunning && usageOk && overlayOk, { tab = 12 }, { tab = 6 })
-            GlassCard {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("VÉDELEM ÁLLAPOTA", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.weight(1f))
-                    Text(if (isRunning && usageOk && overlayOk) "● AKTÍV" else "● NEM AKTÍV",
-                        color = if (isRunning && usageOk && overlayOk) Mint else Gold,
-                        fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                }
-                Text(
-                    "A Fókusz az előtérben használt alkalmazások idejét figyeli. Ha elfogy, takaróképernyővel korlátozza őket.",
-                    color = Muted, fontSize = 13.sp
-                )
-                if (!usageOk) {
-                    Text("Hiányzik a használati adatokhoz való hozzáférés.", color = Gold, fontSize = 12.sp)
-                    PrimaryAction("Használati adatok engedélyezése", modifier = Modifier.fillMaxWidth()) {
-                        ctx.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
-                    }
-                }
-                if (!overlayOk) {
-                    Text("Hiányzik a megjelenítés más alkalmazások felett.", color = Gold, fontSize = 12.sp)
-                    PrimaryAction("Megjelenítés engedélyezése", modifier = Modifier.fillMaxWidth()) {
-                        ctx.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + ctx.packageName)))
-                    }
-                }
-                if (usageOk && overlayOk) {
-                    if (isRunning) {
-                        SoftAction("Védelem leállítása", modifier = Modifier.fillMaxWidth()) {
-                            ctx.stopService(Intent(ctx, FocusService::class.java))
-                            isRunning = false
-                        }
-                    } else {
-                        PrimaryAction("Védelem elindítása", modifier = Modifier.fillMaxWidth()) {
-                            try {
-                                ctx.startForegroundService(Intent(ctx, FocusService::class.java))
-                                isRunning = true
-                            } catch (e: Exception) {
-                                bjMessage = "Nem sikerült elindítani a védelmet: " + (e.message ?: "ismeretlen hiba")
-                            }
-                        }
-                    }
-                }
-            }
-            GlassCard {
-                Text("FIGYELT ALKALMAZÁSOK", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Text("TikTok  •  Instagram  •  YouTube", color = White, fontWeight = FontWeight.SemiBold)
-                Text("Snapchat  •  Facebook  •  Reddit  •  X", color = White, fontWeight = FontWeight.SemiBold)
-                Text("A napi 30 perc minden figyelt alkalmazásra közös. A játékkal szerzett idő hozzáadódik.",
-                    color = Muted, fontSize = 12.sp)
-            }
-            SocialUnlockSettings()
+            // A védelem kártyája ugyanaz, mint a Beállításokban; a feloldási és appbeállítások
+            // egyetlen helyen, a Beállítások fülön szerkeszthetők.
+            ProtectionCard()
+            SoftAction("Feloldási és appbeállítások", modifier = Modifier.fillMaxWidth()) { tab = 6 }
             FocusSchedulesPanel()
             ScreenTimePanel()
             GlassCard {
                 Text("TIPP XIAOMI TELEFONHOZ", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Text("A stabil háttérfigyeléshez állíts be korlátozás nélküli akkumulátorhasználatot a Fókusz alkalmazásinformációs oldalán.",
                     color = Muted, fontSize = 13.sp)
-                Text("A heti elszámolás a saját időegyenleget és a választást szinkronizálja a Firebase-szerverrel.",
-                    color = Muted, fontSize = 12.sp)
             }
         } else if (tab == 3) {
             StatsPanel()
@@ -769,8 +721,6 @@ class MainActivity : ComponentActivity() {
             FocusPanel(isRunning, usageOk, overlayOk) { tab = 2 }
         } else if (tab == 6) {
             OptionsPanel()
-        } else if (tab == 7) {
-            CalendarPanel()
         } else if(tab == 8) {
             DuolingoPanel()
         }
