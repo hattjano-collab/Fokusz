@@ -99,6 +99,16 @@ import kotlinx.coroutines.delay
                 runCatching { ctx.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
             }
         }
+        if (!usageOk || !overlayOk) {
+            Text("Ha a kapcsoló szürke és „Korlátozott beállítás” felirat van alatta: koppints rá egyszer, majd itt nyisd meg az alkalmazásinfót → jobb felső ⋮ → „Korlátozott beállítások engedélyezése”. Utána a kapcsoló bekapcsolható.",
+                color = look.muted, fontSize = 12.sp)
+            FokuszAction("Alkalmazásinfó megnyitása", Modifier.fillMaxWidth(), primary = false) {
+                runCatching {
+                    ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+            }
+        }
         if (!overlayOk) {
             Text("2. Hiányzik a megjelenítés más alkalmazások felett.", color = look.warning, fontSize = 12.sp)
             FokuszAction("Megjelenítés engedélyezése", Modifier.fillMaxWidth()) {
