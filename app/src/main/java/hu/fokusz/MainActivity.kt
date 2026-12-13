@@ -777,6 +777,7 @@ class MainActivity : ComponentActivity() {
             }
         } else if (tab == 2) {
             RestoreOfferCard { go(SearchTarget("Mentés", MenuStore.SETTINGS, "", "Mentés és adatvédelem")) }
+            TodayCard({ go(SearchTarget("Questek", 1, "")) }, { go(SearchTarget("Fókuszmód", 5, "")) })
             ScreenTimeOverview(bal, isRunning && usageOk && overlayOk, { tab = 12 }, { tab = 6 })
             // A védelem kártyája ugyanaz, mint a Beállításokban; a feloldási és appbeállítások
             // egyetlen helyen, a Beállítások fülön szerkeszthetők.

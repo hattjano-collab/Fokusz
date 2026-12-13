@@ -81,3 +81,5 @@ A CI mostantól **kiadási (release)** APK-t készít `Fokusz-<verzió>.apk` né
   - gyors áttekintés a tetején;
   - kategóriák (Alapok, Feladatok és jutalmak, Testreszabás, Adatok és biztonság) és ikonok;
   - külön Megjelenés, illetve Értesítések és visszajelzések csoport.
+
+- **3.9.1:** „Mai nap” kártya a Képernyőidő fül tetején: köszöntés, sorozat, animált haladásgyűrűk (alapquestek, tanulás, feladványok, feladatok) és javasolt következő lépés.
