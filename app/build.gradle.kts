@@ -62,4 +62,6 @@ dependencies {
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
     implementation("com.google.zxing:core:3.5.4")
     testImplementation("junit:junit:4.13.2")
+    // Az Android org.json csak csonk a JVM-teszteknél; a valódi könyvtár kell a JSON-feldolgozás teszteléséhez.
+    testImplementation("org.json:json:20240303")
 }
