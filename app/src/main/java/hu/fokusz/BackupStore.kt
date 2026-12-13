@@ -46,6 +46,7 @@ internal object BackupStore {
         options["manual_workouts"] = bool()
         options["vibrations"] = bool()
         options["unlock_pause_seconds"] = integer(0..60)
+        options["daily_summary"] = bool()
         options["appearance.theme_id"] = Field { value ->
             text(value, 16).also { require(it in setOf("rebel", "studio", "night", "play", "sage")) }
         }

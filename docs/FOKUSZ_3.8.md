@@ -1,0 +1,48 @@
+# Fókusz 3.8 – döntések és újdonságok
+
+A 3.7 nyitott kérdéseit (lásd `FOKUSZ_3.7.md`) ebben a verzióban eldöntöttem és beépítettem.
+
+## Telepítés (Play Protect)
+A Play Protect fokozott csalásvédelme letiltja a fájlkezelőből vagy böngészőből telepített appokat, ha más appok felett jelennek meg és látják a használati adatokat. A Fókusz pont így működik, ezért egyszer meg kell kerülni:
+1. A régi appban készíts **biztonsági mentést**.
+2. Play Áruház → profilkép → Play Protect → fogaskerék → „Alkalmazások keresése a Play Protecttel” **ki**.
+3. Töröld a régi appot, és telepítsd az újat.
+4. Kapcsold **vissza** a Play Protectet, majd állítsd vissza a mentést.
+
+A CI mostantól **kiadási (release)** APK-t készít `Fokusz-<verzió>.apk` néven. Ha a repóban be van állítva a `FOKUSZ_KEYSTORE_B64` és a `FOKUSZ_KEYSTORE_PASSWORD` titok, minden verziót ugyanaz a kulcs írja alá. Ilyenkor a frissítések törlés nélkül, a telepített app fölé mennek fel. A letöltött csomagban az `ALAIRAS.txt` mutatja, melyik kulccsal készült.
+
+## Eldöntött szabályok
+
+| Kérdés | Döntés |
+|---|---|
+| Bankkamat | **Mindig aktivitáshoz kötött:** a napi kamat legfeljebb a bank 10%-a, az aznap feladatokkal szerzett idő fele és 30 perc. Feladat nélküli napon nincs kamat, a megtakarítás megmarad. |
+| Időzített feladatok (alap-, extra- és egyéni quest, saját quest) | Jutalom = **az idő 3/4-e**, egész percre kerekítve: 10 p → 8, 12 p → 9, 15 p → 11, 20 p → 15, 25 p → 19. |
+| Mélyfókusz | Marad **az idő fele**: szabadon választható hosszú, korlátlanul indítható. |
+| Edzés | Ismétlésenként: fekvőtámasz 30 mp, guggolás 24 mp, kitörés 40 mp, plank 14 mp/mp. Például 10 fekvő +5 p, 20 fekvő +10 p, 20 guggolás +8 p, 12 kitörés +8 p, 30 mp plank +7 p. Az alap- és az extra questben ugyanannyi. |
+| Kamera nélküli edzés | A kamerás jutalom **3/4-e**, a kivonatban jelölve. |
+| Edzés fókuszblokk közben | Dupla jutalom, mostantól a **kitörés is**. |
+| AI-edző | Ismétlésenkénti jutalom, **napi legfeljebb 30 perc**. |
+| Saját quest | A jutalom **legfeljebb az idő 3/4-e**. A régi, magasabb jutalmú saját questek is csak eddig fizetnek. |
+| Kvíz | A jutalomplafon rá is vonatkozik, és aktivitásnak számít a bankkamatnál. |
+| Személyes Boss Fight | Marad **+45 perc**: három heti célt kell teljesíteni hozzá. |
+| Aláírás | Állandó kulcs a CI titkaiból (lásd fent). |
+
+## Eltávolítva
+- **Naptár:** a fül, a naptárolvasás és a `READ_CALENDAR` engedély. A naptárfüggő questválasztást a napi energiaszint váltja fel. A „Teljesített feladatok” napi lista átkerült a Statisztikába, napváltóval.
+- A 3.7-es, naptárra épülő dolgozatterv-kártya. A meglévő, téma alapú dolgozatterv (tanulási eszközök) megmaradt.
+
+## Újdonságok
+- **Napi energiaszint** (Questek fül): Fáradt / Normál / Lendületes. Igazítja az extra questek kiválasztását (fáradtan nyugodtabb és rövidebb, lendületesen több mozgás), a célt ±20%-kal, és ezzel arányosan a jutalmat is.
+- **Heti sorozatvédő:** hetente egy kihagyott nap nem szakítja meg a napi sorozatot.
+- **Gondolkodási idő feloldás előtt:** alapból 5 mp, ezalatt a Fókusz egy apró alternatívát javasol. Beállítás: Feloldás → 0 / 5 / 10 / 20 mp.
+- **Halogatásgátló 5 perces blokk** a Fókuszmódban, utána „Belelendültem: folytatom 25 percig”.
+- **Esti összegzés 21:00-kor:** értesítés a napról (kikapcsolható).
+- **„Fókusz 25 perc” gyorsbeállítás-csempe:** az értesítési sávból egy koppintással indítható tanulási blokk.
+- **Új mérföldkövek:** 30 napos sorozat, 100 sakkmeccs, 1000 ismétlés, 25 óra fókusz, 200 quest, 10. szint.
+
+## Ellenőrzés
+- GitHub Actions: kiadási APK-fordítás és egységtesztek:
+  - `ForegroundTrackerTest`;
+  - `TimeBankStateTest`;
+  - `QuestRewardsTest`: jutalomszabály, saját quest plafon, sorozatvédő.
+- Telefonon nem próbáltam ki, mert nincs eszköz ebben a környezetben.

@@ -1,5 +1,7 @@
 # Fókusz 3.7 – változások, ellenőrzés, nyitott kérdések
 
+> A nyitott kérdéseket a 3.8 eldöntötte, a naptár kikerült: lásd [FOKUSZ_3.8.md](FOKUSZ_3.8.md).
+
 Alap: a `fokusz-3.6.1` ág (ebből készült a telepített APK). A `main` ág még a 2.8-as állapotot tartalmazza.
 
 ## 1. Elkészült

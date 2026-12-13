@@ -458,6 +458,13 @@ private val C get() = FokuszAppearance.look.track
                     FocusPrefs.setVibrations(ctx, it)
                     vibrations = it
                 }
+                var summary by remember(restored) { mutableStateOf(DailySummary.enabled(ctx)) }
+                SettingSwitch("Esti összegzés 21:00-kor", "Értesítés a napról: feladatok, szerzett idő, közösségi használat.", summary) {
+                    DailySummary.setEnabled(ctx, it)
+                    summary = it
+                }
+                Text("Gyorsindítás: húzd le az értesítési sávot, szerkeszd a csempéket, és add hozzá a „Fókusz 25 perc” csempét.",
+                    color = M, fontSize = 12.sp)
                 SettingSwitch("Vicces üzenetek", "A feloldóképernyőn; kikapcsolva visszafogottabb a hangnem.", jokes) {
                     SocialUnlockStore.setJokes(ctx, it)
                     jokes = it

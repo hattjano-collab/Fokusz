@@ -288,6 +288,7 @@ class FocusService : Service() {
         UserQuests.tick(this)
         CloudTeams.pulse(this)
         WeeklyWallet.pulse(this)
+        DailySummary.maybePost(this)
         val elapsed=SystemClock.elapsedRealtime()
         if(elapsed-lastNotification>=20000L) {
             lastNotification=elapsed
