@@ -489,7 +489,9 @@ class FocusService : Service() {
                         refreshDots()
                     }
                 }
-                line.addView(button, LinearLayout.LayoutParams(0, dp(64), 1f).apply { setMargins(dp(5), dp(5), dp(5), dp(5)) })
+                line.addView(button, LinearLayout.LayoutParams(0, panel.dp(64), 1f).apply {
+                    setMargins(panel.dp(5), panel.dp(5), panel.dp(5), panel.dp(5))
+                })
             }
             panel.addView(line, LinearLayout.LayoutParams(-1, -2))
         }
@@ -501,7 +503,7 @@ class FocusService : Service() {
                 runCatching { startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             }
-        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = panel.dp(16) })
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
