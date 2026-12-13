@@ -7,7 +7,7 @@ plugins {
 android {
     namespace = "hu.fokusz"
     compileSdk = 35
-    defaultConfig { applicationId = "hu.fokusz"; minSdk = 26; targetSdk = 35; versionCode = 28; versionName = "3.8.2" }
+    defaultConfig { applicationId = "hu.fokusz"; minSdk = 26; targetSdk = 35; versionCode = 29; versionName = "3.8.3" }
     buildFeatures { compose = true }
     // Állandó aláírás: a kulcsfájl a CI FOKUSZ_KEYSTORE_B64 titkából jön (a jelszó opcionálisan
     // a FOKUSZ_KEYSTORE_PASSWORD titokból). Nélküle a kiadási APK is a hibakereső kulccsal
