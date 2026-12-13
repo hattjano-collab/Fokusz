@@ -1,9 +1,10 @@
 name: Fokusz APK fordítás
 on:
   push:
+    branches-ignore: ['downloads/**']
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -44,5 +45,21 @@ jobs:
           name: Fokusz-APK
           path: dist/
           if-no-files-found: error
+      - name: APK közzététele letöltési ágon (downloads/fokusz-<verzió>)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version=$(grep -o 'versionName = "[^"]*"' app/build.gradle.kts | cut -d '"' -f2)
+          publish="$RUNNER_TEMP/publish"
+          rm -rf "$publish" && mkdir -p "$publish" && cp dist/* "$publish/"
+          cd "$publish"
+          git init -q
+          git checkout -q -b "downloads/fokusz-$version"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Fókusz $version telepítőfájl ($GITHUB_SHA)"
+          git push -f -q "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/downloads/fokusz-$version"
+          echo "Letöltés: https://github.com/${GITHUB_REPOSITORY}/raw/downloads/fokusz-$version/Fokusz-$version.apk"
       - name: Egységtesztek (az APK feltöltése után, hogy a hibás teszt ne akadályozza a letöltést)
         run: gradle testReleaseUnitTest --no-daemon --stacktrace
