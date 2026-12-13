@@ -9,9 +9,9 @@ android {
     compileSdk = 35
     defaultConfig { applicationId = "hu.fokusz"; minSdk = 26; targetSdk = 35; versionCode = 27; versionName = "3.8.1" }
     buildFeatures { compose = true }
-    // Állandó aláírás: a kulcsfájl útvonala és jelszava a CI titkaiból jön
-    // (FOKUSZ_KEYSTORE_B64, FOKUSZ_KEYSTORE_PASSWORD). Nélkülük a kiadási APK is a
-    // hibakereső kulccsal készül, ami minden fordítógépen más.
+    // Állandó aláírás: a kulcsfájl a CI FOKUSZ_KEYSTORE_B64 titkából jön (a jelszó opcionálisan
+    // a FOKUSZ_KEYSTORE_PASSWORD titokból). Nélküle a kiadási APK is a hibakereső kulccsal
+    // készül, ami minden fordítógépen más, ezért akkor a frissítéshez újratelepítés kell.
     val releaseStore = System.getenv("FOKUSZ_KEYSTORE_FILE")?.takeIf { it.isNotBlank() && file(it).exists() }
     val releasePassword = System.getenv("FOKUSZ_KEYSTORE_PASSWORD")?.takeIf { it.isNotBlank() }
     val stableSigning = releaseStore != null && releasePassword != null

@@ -25,14 +25,14 @@ jobs:
       - name: APK fordítása (kiadási változat)
         env:
           KEYSTORE_B64: ${{ secrets.FOKUSZ_KEYSTORE_B64 }}
-          FOKUSZ_KEYSTORE_PASSWORD: ${{ secrets.FOKUSZ_KEYSTORE_PASSWORD }}
+          FOKUSZ_KEYSTORE_PASSWORD: ${{ secrets.FOKUSZ_KEYSTORE_PASSWORD || 'fokusz-signing' }}
         run: |
-          if [ -n "$KEYSTORE_B64" ] && [ -n "$FOKUSZ_KEYSTORE_PASSWORD" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/fokusz-release.p12"
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/fokusz-release.p12"
             export FOKUSZ_KEYSTORE_FILE="$RUNNER_TEMP/fokusz-release.p12"
             signing="Aláírás: állandó Fókusz-kulcs (a frissítés a telepített app fölé telepíthető)"
           else
-            signing="Aláírás: ideiglenes hibakereső kulcs (a FOKUSZ_KEYSTORE_B64 és FOKUSZ_KEYSTORE_PASSWORD titok nincs beállítva)"
+            signing="Aláírás: ideiglenes hibakereső kulcs (a FOKUSZ_KEYSTORE_B64 titok nincs beállítva)"
           fi
           gradle assembleRelease --no-daemon --stacktrace
           rm -f "$RUNNER_TEMP/fokusz-release.p12"
@@ -40,6 +40,7 @@ jobs:
           mkdir -p dist
           cp app/build/outputs/apk/release/app-release.apk "dist/Fokusz-$version.apk"
           echo "$signing" | tee dist/ALAIRAS.txt
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "dist/Fokusz-$version.apk" | grep -i "SHA-256" | tee -a dist/ALAIRAS.txt || true
       - uses: actions/upload-artifact@v4
         with:
           name: Fokusz-APK
