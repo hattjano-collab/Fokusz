@@ -44,8 +44,8 @@ internal object BackupStore {
         options["auto_restart"] = bool()
         options["watch_floating_windows"] = bool()
         options["manual_workouts"] = bool()
-        options["activity_interest"] = bool()
         options["vibrations"] = bool()
+        options["unlock_pause_seconds"] = integer(0..60)
         options["appearance.theme_id"] = Field { value ->
             text(value, 16).also { require(it in setOf("rebel", "studio", "night", "play", "sage")) }
         }
@@ -69,7 +69,6 @@ internal object BackupStore {
             ),
             "fokusz_daily_starters_v1" to mapOf("choice0" to integer(0..19), "choice1" to integer(0..19)),
             "fokusz_chess_v2" to accounts,
-            "fokusz_calendar_v1" to mapOf("events" to jsonRows(10_000, ::validateCalendarEvent)),
             "fokusz_focus_subjects_v1" to mapOf(
                 "subjects" to jsonRows(10_000, ::validateSubject),
                 "selected" to Field { value -> (value as String).also { if (it.isNotEmpty()) uuid(it) } },
@@ -281,14 +280,6 @@ internal object BackupStore {
         for (index in 0 until data.length()) require(ids.add(validate(data.getJSONObject(index))))
     }
 
-    private fun validateCalendarEvent(row: JSONObject): String {
-        val id = number(row.get("id")).also { require(it > 0) }
-        text(row.get("title"), 90)
-        dateTime(row.get("time"))
-        integer(5..600).fromDocument(row.get("minutes"))
-        if (row.has("weekly")) bool().fromDocument(row.get("weekly"))
-        return id.toString()
-    }
 
     private fun validateSubject(row: JSONObject): String {
         text(row.get("name"), 60)

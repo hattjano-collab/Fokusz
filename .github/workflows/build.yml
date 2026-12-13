@@ -21,12 +21,28 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: APK fordítása
-        run: gradle assembleDebug --no-daemon --stacktrace
+      - name: APK fordítása (kiadási változat)
+        env:
+          KEYSTORE_B64: ${{ secrets.FOKUSZ_KEYSTORE_B64 }}
+          FOKUSZ_KEYSTORE_PASSWORD: ${{ secrets.FOKUSZ_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$FOKUSZ_KEYSTORE_PASSWORD" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/fokusz-release.p12"
+            export FOKUSZ_KEYSTORE_FILE="$RUNNER_TEMP/fokusz-release.p12"
+            signing="Aláírás: állandó Fókusz-kulcs (a frissítés a telepített app fölé telepíthető)"
+          else
+            signing="Aláírás: ideiglenes hibakereső kulcs (a FOKUSZ_KEYSTORE_B64 és FOKUSZ_KEYSTORE_PASSWORD titok nincs beállítva)"
+          fi
+          gradle assembleRelease --no-daemon --stacktrace
+          rm -f "$RUNNER_TEMP/fokusz-release.p12"
+          version=$(grep -o 'versionName = "[^"]*"' app/build.gradle.kts | cut -d '"' -f2)
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk "dist/Fokusz-$version.apk"
+          echo "$signing" | tee dist/ALAIRAS.txt
       - uses: actions/upload-artifact@v4
         with:
           name: Fokusz-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: dist/
           if-no-files-found: error
       - name: Egységtesztek (az APK feltöltése után, hogy a hibás teszt ne akadályozza a letöltést)
-        run: gradle testDebugUnitTest --no-daemon --stacktrace
+        run: gradle testReleaseUnitTest --no-daemon --stacktrace

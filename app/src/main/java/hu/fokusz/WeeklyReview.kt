@@ -9,6 +9,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -130,5 +131,44 @@ internal object WeeklyReviewStore {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(label, color = look.muted, fontSize = 12.sp)
         Text(value, color = look.foreground, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+/** Teljesített feladatok naponként (a korábbi naptárfülből átköltözve), lapozható napokkal. */
+@Composable internal fun CompletionHistoryCard() {
+    val ctx = LocalContext.current
+    val look = FokuszAppearance.look
+    var offset by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
+    val day = LocalDate.now().minusDays(offset.toLong())
+    val history = androidx.compose.runtime.remember(offset) { ProgressStore.completions(ctx, day) }
+    val label = when (offset) {
+        0 -> "Ma"
+        1 -> "Tegnap"
+        else -> day.format(DateTimeFormatter.ofPattern("MMM d., EEEE", Locale.forLanguageTag("hu")))
+    }
+    FokuszCard {
+        Text("✓ TELJESÍTETT FELADATOK", color = look.link, style = MaterialTheme.typography.titleLarge)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            FokuszAction("‹", Modifier.weight(1f), enabled = offset < 89, primary = false) { offset++ }
+            Text(label, Modifier.weight(2f), color = look.foreground, fontWeight = FontWeight.Bold,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            FokuszAction("›", Modifier.weight(1f), enabled = offset > 0, primary = false) { offset-- }
+        }
+        if (history.activities.isEmpty() && history.earlierCount == 0) {
+            Text("Nincs teljesített feladat ezen a napon.", color = look.muted)
+        }
+        val timeFormat = DateTimeFormatter.ofPattern("HH:mm")
+        for (activity in history.activities) {
+            Column {
+                Text("✓ ${activity.title}", color = look.foreground, fontWeight = FontWeight.SemiBold)
+                val time = activity.time.format(timeFormat)
+                Text(if (activity.reward > 0) "$time · +${duration(activity.reward)}" else time,
+                    color = look.muted, fontSize = 11.sp)
+            }
+        }
+        if (history.earlierCount > 0) {
+            Text("${history.earlierCount} korábbi teljesítés név nélkül.", color = look.muted, fontSize = 12.sp)
+        }
     }
 }

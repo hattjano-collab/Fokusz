@@ -157,3 +157,11 @@ import kotlinx.coroutines.delay
     Text("Ha egy app látszik, de itt nem szerepel, készíts képernyőképet erről a listáról a hibajelentéshez.",
         color = look.muted, fontSize = 11.sp)
 }
+
+/** Címmel ellátott kártya (korábban a naptárpanelben volt definiálva). */
+@Composable fun FeatureBox(title: String, content: @Composable ColumnScope.() -> Unit) {
+    FokuszCard {
+        Text(title, color = FokuszAppearance.look.link, style = MaterialTheme.typography.titleLarge)
+        content()
+    }
+}

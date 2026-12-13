@@ -82,8 +82,17 @@ object BaseQuests {
             1 -> "$goal szabályos fekvőtámasz"
             else -> item.name
         }
+        val mode=if(item.mode.isBlank())"pushups" else item.mode
         return Quest(-101-slot,name,item.details,item.icon,item.kind,goal,
-            item.rewardMinutes*60,if(item.mode.isBlank())"pushups" else item.mode)
+            QuestRewards.forQuest(item.kind,mode,goal,item.rewardMinutes*60),mode)
+    }
+
+    /** A választáskor megjelenített jutalom (fekvőtámasznál a 10 és 20 darabos nap is). */
+    fun rewardLabel(item: Choice): String = when (item.kind) {
+        QuestKind.CHESS -> "+${item.rewardMinutes} perc"
+        QuestKind.PUSHUPS -> "+${duration(QuestRewards.exercise("pushups", 10))} / +${duration(QuestRewards.exercise("pushups", 20))}"
+        QuestKind.EXERCISE -> "+" + duration(QuestRewards.exercise(item.mode, item.goal))
+        QuestKind.TIMED -> "+" + duration(QuestRewards.timed(item.goal))
     }
 
     /** Mentett választás: ha a nap már elkezdődött, a következő napon lép életbe. */

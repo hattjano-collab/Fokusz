@@ -216,7 +216,8 @@ class MainActivity : ComponentActivity() {
     val ctx = LocalContext.current
     val version = remember(ctx) { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }
     var tab by rememberSaveable { mutableStateOf(2) }
-    LaunchedEffect(openTab, openTabRevision) { if (openTab in 0..12) tab = openTab }
+    // A 7-es fül a megszűnt naptár volt; régi értesítésekből a Képernyőidőre visz.
+    LaunchedEffect(openTab, openTabRevision) { if (openTab in 0..12) tab = if (openTab == 7) 2 else openTab }
     LaunchedEffect(quizShare?.id) { if (quizShare != null) tab = 11 }
     var bal by remember { mutableStateOf(Store.bal(ctx)) }
     var isRunning by remember { mutableStateOf(FocusService.isRunning) }
@@ -427,7 +428,6 @@ class MainActivity : ComponentActivity() {
                         Triple(4,"◎","AI-edző"),
                         Triple(5,"◉","Fókuszmód"),
                         Triple(6,"⚙","Beállítások"),
-                        Triple(7,"▦","Naptár"),
                         Triple(8,"🔥","Duolingo"),
                         Triple(9,"👥","Csapatok"),
                         Triple(10,"📚","Xeropan"),
@@ -481,7 +481,7 @@ class MainActivity : ComponentActivity() {
                 Text("☰  MENÜ",fontWeight=FontWeight.Bold)
             }
             Text(listOf("Gambling","Questek","Képernyőidő","Statisztika",
-                "AI-edző","Fókuszmód","Beállítások","Naptár","Duolingo","Csapatok","Xeropan",
+                "AI-edző","Fókuszmód","Beállítások","Fókusz","Duolingo","Csapatok","Xeropan",
                 "Kvíz fotózása","Időbank").getOrElse(tab) { "Fókusz" },
                 color=White,fontWeight=FontWeight.Bold, fontSize=15.sp)
         }
@@ -721,8 +721,6 @@ class MainActivity : ComponentActivity() {
             FocusPanel(isRunning, usageOk, overlayOk) { tab = 2 }
         } else if (tab == 6) {
             OptionsPanel()
-        } else if (tab == 7) {
-            CalendarPanel()
         } else if(tab == 8) {
             DuolingoPanel()
         }

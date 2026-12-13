@@ -81,6 +81,31 @@ private val QLILAC get() = FokuszAppearance.look.success
     }
 }
 
+/** Napi energiaszint: az extra questek kiválasztását és célját igazítja. */
+@Composable private fun EnergyPicker(onChange: () -> Unit) {
+    val ctx = LocalContext.current
+    var level by remember { mutableStateOf(DailyEnergy.today(ctx)) }
+    var chosen by remember { mutableStateOf(DailyEnergy.chosenToday(ctx)) }
+    QCard() {
+        Text("HOGY VAGY MA?", color = QGREEN, fontWeight = FontWeight.ExtraBold)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (option in EnergyLevel.entries) {
+                androidx.compose.material3.FilterChip(selected = chosen && option == level,
+                    onClick = {
+                        DailyEnergy.set(ctx, option)
+                        level = option
+                        chosen = true
+                        onChange()
+                    },
+                    label = { Text(option.icon + " " + option.label) },
+                    modifier = Modifier.weight(1f))
+            }
+        }
+        Text(if (chosen) level.detail + ". A következő extra questtől érvényes." else "Válassz, és az extra questek ehhez igazodnak.",
+            color = QSOFT, fontSize = 12.sp)
+    }
+}
+
 private const val MIN_MANUAL_REP_MS = 1200L
 
 /** Kamera nélküli számlálás: ismétlésenként egy koppintás, planknél stopper. */
@@ -207,6 +232,7 @@ private const val MIN_MANUAL_REP_MS = 1200L
                     color = QSOFT, fontSize = 12.sp)
             }
         }
+        EnergyPicker { update() }
         QCard() {
             Row(verticalAlignment=Alignment.CenterVertically) {
                 Text("VÁLASSZ QUESTET",color=QGREEN,fontWeight=FontWeight.ExtraBold)
@@ -580,7 +606,7 @@ private const val MIN_MANUAL_REP_MS = 1200L
                         Text("Nincs 5 perc az egyenlegeden a kihagyáshoz.", color = QYELLOW)
                     }
                     if (!customUsed) {
-                        Text("Napi 1× lecserélheted az aktuális questet egy saját, 15 perces feladatra. Jutalom: +10 perc. Közben social media tiltás.",
+                        Text("Napi 1× lecserélheted az aktuális questet egy saját, 15 perces feladatra. Jutalom: +${duration(QuestRewards.timed(900))}. Közben social media tiltás.",
                             color = QSOFT)
                         if (!customEditing) {
                             QSecondary("✦  EGYÉNI QUEST HELYETTE") { customEditing = true }
@@ -594,7 +620,7 @@ private const val MIN_MANUAL_REP_MS = 1200L
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(15.dp)
                             )
-                            QPrimary("CSERE  ·  15 PERC  →  +10 PERC",
+                            QPrimary("CSERE  ·  15 PERC  →  +${duration(QuestRewards.timed(900)).uppercase()}",
                                 enabled = customTitle.trim().length >= 3) {
                                 if (QuestStore.useCustom(ctx, customTitle)) {
                                     cameraOn = false
@@ -626,7 +652,8 @@ private const val MIN_MANUAL_REP_MS = 1200L
             Text(starter1.icon+"  "+starter1.title+": +"+duration(starter1.reward),
                 color=QWHITE)
             Text("↪  3 kihagyás naponta: –5 perc / alkalom", color = QWHITE)
-            Text("✦  1 egyéni csere naponta: 15 perc → +10 perc", color = QWHITE)
+            Text("✦  1 egyéni csere naponta: 15 perc → +${duration(QuestRewards.timed(900))}", color = QWHITE)
+            Text("⏱  Időzített feladat: az idő 3/4-e jár · edzés: ismétlésenként · kézi számlálás: 3/4", color = QWHITE)
             Text("A napi lehetőségek éjfélkor megújulnak. Az extra questek a két kezdő feladat után véletlenszerűen következnek.",
                 color = QSOFT, fontSize = 12.sp)
         }

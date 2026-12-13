@@ -66,9 +66,8 @@ object TimeBank {
     const val ACTIVITY_INTEREST_DAILY_MAX = 1800
     fun activityCap(earnedThatDay: Int): Int = minOf(earnedThatDay.coerceAtLeast(0) / 2, ACTIVITY_INTEREST_DAILY_MAX)
 
-    /** A kamatkorlát függvénye: kikapcsolt beállításnál nincs korlát (napi 10%). */
+    /** A kamatkorlát függvénye (3.8-tól mindig érvényes szabály). */
     internal fun interestCap(c: Context): (LocalDate) -> Int? {
-        if (!FocusPrefs.activityInterest(c)) return { null }
         val app = c.applicationContext
         return { day -> activityCap(ProgressStore.earnedOn(app, day)) }
     }

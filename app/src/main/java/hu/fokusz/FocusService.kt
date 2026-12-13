@@ -147,10 +147,9 @@ class FocusService : Service() {
                 (if (focus.paused) " (szünet)" else "")
             else -> "Maradék képernyőidő: "+clock(Store.bal(this))
         }
-        val reminder=CalendarStore.reminderText(this)
         return Notification.Builder(this,CHANNEL)
             .setSmallIcon(android.R.drawable.ic_lock_idle_lock)
-            .setContentTitle(if(reminder!=null)reminder else "Fókusz aktív")
+            .setContentTitle("Fókusz aktív")
             .setContentText((custom?.quest?.title ?: QuestStore.current(this)?.title)?.take(38)?.let {
                 part+" • "+it
             } ?: part)

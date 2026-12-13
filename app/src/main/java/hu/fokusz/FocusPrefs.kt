@@ -15,6 +15,8 @@ internal enum class FocusAppRule(val label: String) {
 object FocusPrefs {
     const val CLASSROOM_PACKAGE = "com.google.android.apps.classroom"
     const val MAX_FOCUS_NOTE = 2000
+    /** Halogatásgátló rövid blokk: 5 perc. */
+    const val STARTER_SECONDS = 300
     private fun sp(c: Context) = c.getSharedPreferences("fokusz_options_v1", Context.MODE_PRIVATE)
     val socialChoices = listOf(
         "TikTok" to "com.zhiliaoapp.musically",
@@ -90,17 +92,18 @@ object FocusPrefs {
         sp(c).edit().putBoolean("watch_floating_windows", enabled).apply()
     }
 
+    /** Feloldás előtti gondolkodási idő másodpercben (0 = nincs). */
+    fun unlockPauseSeconds(c: Context): Int = sp(c).getInt("unlock_pause_seconds", 5).coerceIn(0, 60)
+    fun setUnlockPauseSeconds(c: Context, seconds: Int) {
+        sp(c).edit().putInt("unlock_pause_seconds", seconds.coerceIn(0, 60)).apply()
+    }
+
     /** Rezgő visszajelzések (fogyó idő, lejáró feloldás). */
     fun vibrations(c: Context): Boolean = sp(c).getBoolean("vibrations", true)
     fun setVibrations(c: Context, enabled: Boolean) {
         sp(c).edit().putBoolean("vibrations", enabled).apply()
     }
 
-    /** Próba: aktivitáshoz kötött bankkamat (alapból kikapcsolva, a végleges szabály még nincs eldöntve). */
-    fun activityInterest(c: Context): Boolean = sp(c).getBoolean("activity_interest", false)
-    fun setActivityInterest(c: Context, enabled: Boolean) {
-        sp(c).edit().putBoolean("activity_interest", enabled).apply()
-    }
 
     /** Kamera nélküli, kézi számlálás az edzős questeknél (alapból engedélyezett). */
     fun manualWorkouts(c: Context): Boolean = sp(c).getBoolean("manual_workouts", true)
@@ -184,7 +187,7 @@ object FocusPrefs {
     fun focusTarget(c: Context) = focus(c).getInt("target", 1500)
     internal fun startFocus(c: Context, seconds: Int, subject: FocusSubject = FocusSubjects.general): Boolean {
         if (QuestStore.isTimerLocked(c) || UserQuests.pending(c)) return false
-        if (seconds !in 900..7200) return false
+        if (seconds != STARTER_SECONDS && seconds !in 900..7200) return false
         return synchronized(this) {
             if (focusPhase(c) == 1) return@synchronized false
             val deadline = FocusDeadline.start(sampleTime(c), seconds * 1000L)

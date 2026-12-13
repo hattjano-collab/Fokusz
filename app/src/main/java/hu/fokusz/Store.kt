@@ -377,10 +377,14 @@ object Store {
             if (quizAttempts(c) != previous) return QuizWrite.HISTORY_CHANGED
             val balance = bal(c)
             if (seconds < 0 || seconds > MAX_SAFE_SECONDS - balance) return QuizWrite.LIMIT_REACHED
+            // 3.8: a kvízjutalom is a beállított jutalomplafonig növeli az egyenleget.
+            val credited = minOf(seconds, (rewardCeiling(c, balance) - balance).coerceAtLeast(0))
             val edit = prefs.edit().putString(QUIZ_ATTEMPTS, history)
-            if (seconds > 0) edit.putInt("b", balance + seconds)
+            if (credited > 0) edit.putInt("b", balance + credited)
             if (!edit.commit()) return QuizWrite.STORAGE_ERROR
-            ScreenTimeLedger.record(c, "Javított kvíz", seconds)
+            ScreenTimeLedger.record(c, "Javított kvíz", credited)
+            // A kvízjutalom is aktivitásnak számít a bankkamatnál és a statisztikában.
+            ProgressStore.earned(c, credited)
         }
         if (seconds > 0) ProgressStore.updateWidget(c)
         return QuizWrite.SAVED

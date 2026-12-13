@@ -144,10 +144,14 @@ object ProgressStore {
         val today = date.toString()
         val last = p.getString("last_completed", "")
         val lastDate = try { LocalDate.parse(last) } catch (_: Exception) { null }
+        // Sorozatvédő: hetente egy kihagyott nap nem szakítja meg a sorozatot.
+        val missed = date.minusDays(1)
+        val shielded = lastDate == date.minusDays(2) && Streaks.shieldAvailable(p.getString(Streaks.KEY, null), missed)
         val streak = if (last == today) p.getInt("streak", 0)
-            else if (lastDate == date.minusDays(1)) p.getInt("streak", 0) + 1
+            else if (lastDate == date.minusDays(1) || shielded) p.getInt("streak", 0) + 1
             else 1
         val progress = p.edit().putInt("xp", newXP).putInt("streak", streak)
+        if (shielded) progress.putString(Streaks.KEY, Streaks.week(missed))
             .putString("last_completed", today)
             .putInt("total_tasks", p.getInt("total_tasks", 0) + 1)
         if (receiptKey != null) progress.putBoolean(receiptKey, true)
@@ -162,8 +166,23 @@ object ProgressStore {
     fun streak(c: Context): Int {
         val p = sp(c)
         val last = try { LocalDate.parse(p.getString("last_completed", "")) } catch (_: Exception) { null }
-        return if (last == LocalDate.now() || last == LocalDate.now().minusDays(1)) p.getInt("streak", 0) else 0
+        val today = LocalDate.now()
+        val alive = last == today || last == today.minusDays(1) ||
+            (last == today.minusDays(2) && Streaks.shieldAvailable(p.getString(Streaks.KEY, null), today.minusDays(1)))
+        return if (alive) p.getInt("streak", 0) else 0
     }
+
+    /** Igaz, ha a sorozatot ma a sorozatvédő tartja életben (tegnap kimaradt). */
+    fun streakShieldActive(c: Context): Boolean {
+        val p = sp(c)
+        val last = try { LocalDate.parse(p.getString("last_completed", "")) } catch (_: Exception) { null }
+        val today = LocalDate.now()
+        return last == today.minusDays(2) && Streaks.shieldAvailable(p.getString(Streaks.KEY, null), today.minusDays(1))
+    }
+
+    /** Elhasználható-e még a heti sorozatvédő. */
+    fun streakShieldLeftThisWeek(c: Context): Boolean =
+        Streaks.shieldAvailable(sp(c).getString(Streaks.KEY, null), LocalDate.now())
     fun totalStudy(c:Context)=sp(c).getInt("total_study",0)
     fun totalReps(c: Context) = sp(c).getInt("total_reps", 0)
     fun totalChess(c: Context) = sp(c).getInt("total_chess", 0)
@@ -181,7 +200,13 @@ object ProgressStore {
         "💪 100 fekvőtámasz" to (totalReps(c) >= 100),
         "🔥 7 napos sorozat" to (streak(c) >= 7),
         "📚 5 óra fókuszidő" to (recent(c, 90).sumOf { it.studying } >= 5 * 3600),
-        "🎯 50 sikeres quest" to (totalTasks(c) >= 50)
+        "🎯 50 sikeres quest" to (totalTasks(c) >= 50),
+        "🏆 30 napos sorozat" to (streak(c) >= 30),
+        "♟️ 100 sakkmeccs" to (totalChess(c) >= 100),
+        "💪 1000 ismétlés" to (totalReps(c) >= 1000),
+        "📚 25 óra fókuszidő" to (totalStudy(c) >= 25 * 3600),
+        "🎯 200 sikeres quest" to (totalTasks(c) >= 200),
+        "⭐ 10. szint" to (level(c) >= 10)
     )
 
     @Synchronized fun weeklyBonusAvailable(c: Context): Boolean {
@@ -210,4 +235,12 @@ object ProgressStore {
             if (ids.isNotEmpty()) FokuszWidget.updateAll(c, manager, ids)
         } catch (_: Exception) {}
     }
+}
+
+/** Heti egyszeri sorozatvédő: az ISO-hét azonosítója, amelyben a védőt felhasználták. */
+internal object Streaks {
+    const val KEY = "streak_shield_week"
+    fun week(day: LocalDate): String =
+        "${day.get(java.time.temporal.WeekFields.ISO.weekBasedYear())}-${day.get(java.time.temporal.WeekFields.ISO.weekOfWeekBasedYear())}"
+    fun shieldAvailable(usedWeek: String?, day: LocalDate): Boolean = usedWeek != week(day)
 }
