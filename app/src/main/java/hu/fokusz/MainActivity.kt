@@ -486,6 +486,16 @@ class MainActivity : ComponentActivity() {
                     Text("Dizájn váltása", color = Mint, style = MaterialTheme.typography.labelMedium)
                 }
             }
+            Spacer(Modifier.weight(1f))
+            // Az egyenleg mindig látszik; koppintásra a Képernyőidő fülre visz.
+            Column(Modifier.clip(FokuszAppearance.look.shape).background(Panel2)
+                .border(FokuszAppearance.look.border.dp, Border, FokuszAppearance.look.shape)
+                .selectable(tab == 2, role = Role.Button, onClick = { go(SearchTarget("Képernyőidő", 2, "")) })
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+                horizontalAlignment = Alignment.End) {
+                Text("SAJÁT IDŐ", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text(clock(bal), color = if (bal < 300) Gold else White, fontSize = 20.sp, fontWeight = FontWeight.Black)
+            }
         }
 
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp))

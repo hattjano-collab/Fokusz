@@ -58,13 +58,14 @@ internal object BackupStore {
         options["unlock_pause_seconds"] = integer(0..60)
         options["daily_summary"] = bool()
         options["auto_backup"] = bool()
+        options["custom_theme"] = Field { value -> text(value, 80).also { require(CustomPalette.pattern.matches(it)) } }
         options["menu_order"] = Field { value -> text(value, 200).also { require(it.matches(Regex("[0-9,]*"))) } }
         options["menu_hidden"] = Field { value -> text(value, 200).also { require(it.matches(Regex("[0-9,]*"))) } }
         for (key in listOf("always_usable_added", "always_usable_removed")) {
             options[key] = Field({ JSONArray(it as Set<*>) }) { value -> lenientSet(value as JSONArray, 500) { it.matches(packageName) } }
         }
         options["appearance.theme_id"] = Field { value ->
-            text(value, 16).also { require(it in setOf("rebel", "studio", "night", "play", "sage")) }
+            text(value, 16).also { require(it in setOf("rebel", "studio", "night", "play", "sage", "custom")) }
         }
         options["theme"] = Field { value ->
             text(value, 20).also { require(it in setOf("menta", "lila", "arany")) }

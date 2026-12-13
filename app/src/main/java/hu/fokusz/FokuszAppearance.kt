@@ -36,9 +36,9 @@ import kotlin.math.min
 
 internal enum class FokuszLook(
     val id: String, val label: String,
-    val background: Color, val surface: Color, val foreground: Color, val muted: Color,
-    val accent: Color, val onAccent: Color, val outline: Color, val hero: Color,
-    val radius: Int, val border: Int, val offset: Boolean = false, val dark: Boolean = false,
+    open val background: Color, open val surface: Color, open val foreground: Color, open val muted: Color,
+    open val accent: Color, open val onAccent: Color, open val outline: Color, open val hero: Color,
+    open val radius: Int, open val border: Int, open val offset: Boolean = false, open val dark: Boolean = false,
 ) {
     REBEL("rebel", "Rebel", Color(0xfff4f5dc), Color(0xffe9eacb), Color(0xff2a263b), Color(0xff59594e),
         Color(0xffd8f465), Color(0xff2a263b), Color(0xff2a263b), Color(0xffd8f465), 17, 2, offset = true),
@@ -49,7 +49,23 @@ internal enum class FokuszLook(
     PLAY("play", "Playroom", Color(0xfff6f0fd), Color(0xffe9ddf4), Color(0xff382447), Color(0xff5d4d6a),
         Color(0xfffdc86d), Color(0xff382447), Color(0xff382447), Color(0xffdfcbef), 22, 2, offset = true),
     SAGE("sage", "Sunday", Color(0xfff6f5ef), Color(0xffe8eade), Color(0xff314339), Color(0xff52594e),
-        Color(0xff52765c), Color.White, Color(0xffd7ded1), Color(0xffe1e7d8), 24, 1);
+        Color(0xff52765c), Color.White, Color(0xffd7ded1), Color(0xffe1e7d8), 24, 1),
+    /** A felhasználó által beállított dizájn: minden érték a CustomLook palettájából jön. */
+    CUSTOM("custom", "Saját", Color.White, Color.White, Color.Black, Color.Gray, Color.Gray, Color.White,
+        Color.Gray, Color.White, 18, 1) {
+        override val background get() = CustomLook.palette.background
+        override val surface get() = CustomLook.palette.surface
+        override val foreground get() = CustomLook.palette.foreground
+        override val muted get() = CustomLook.palette.muted
+        override val accent get() = CustomLook.palette.accent
+        override val onAccent get() = CustomLook.palette.onAccent
+        override val outline get() = CustomLook.palette.outline
+        override val hero get() = CustomLook.palette.hero
+        override val radius get() = CustomLook.palette.radius
+        override val border get() = CustomLook.palette.borderWidth
+        override val offset get() = CustomLook.palette.offset
+        override val dark get() = CustomLook.palette.dark
+    };
 
     val shape get() = RoundedCornerShape(radius.dp)
     val link get() = when (this) {
@@ -57,6 +73,7 @@ internal enum class FokuszLook(
         PLAY -> Color(0xff69448f)
         STUDIO -> Color(0xff2558ba)
         SAGE -> Color(0xff385942)
+        CUSTOM -> CustomLook.palette.link
         else -> accent
     }
     val controlOutline get() = if (offset) outline else lerp(outline, foreground, .52f)
@@ -71,8 +88,18 @@ internal enum class FokuszLook(
     val heading get() = when (this) {
         NIGHT -> condensed
         SAGE -> FontFamily.Serif
+        CUSTOM -> when (CustomLook.palette.font) {
+            "condensed" -> condensed
+            "serif" -> FontFamily.Serif
+            "sans" -> FontFamily.SansSerif
+            "mono" -> FontFamily.Monospace
+            else -> bricolage
+        }
         else -> bricolage
     }
+
+    /** Sávos időkijelző (a NIGHT dizájnban és a sávosra állított saját dizájnban). */
+    val barMeter get() = this == NIGHT || (this == CUSTOM && CustomLook.palette.meter == "bars")
 
     companion object {
         fun read(id: String?) = entries.firstOrNull { it.id == id } ?: REBEL
@@ -87,7 +114,10 @@ internal object FokuszAppearance {
     var look by mutableStateOf(FokuszLook.REBEL)
         private set
 
-    fun load(c: Context) { look = FokuszLook.read(FocusPrefs.appearance(c)) }
+    fun load(c: Context) {
+        CustomLook.load(c)
+        look = FokuszLook.read(FocusPrefs.appearance(c))
+    }
 
     fun choose(c: Context, selected: FokuszLook) {
         FocusPrefs.setAppearance(c, selected.id)
@@ -213,7 +243,7 @@ internal fun formattedTime(seconds: Long): String {
     val look = FokuszAppearance.look
     val progress = (seconds / totalSeconds.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
     val display = if (countdown) clock(seconds) else formattedTime(seconds.toLong())
-    if (look == FokuszLook.NIGHT) {
+    if (look.barMeter) {
         Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(label, color = look.muted)
             LargeTime(seconds, size = 76, display = display)
@@ -226,7 +256,7 @@ internal fun formattedTime(seconds: Long): String {
         }
         return
     }
-    val round = look == FokuszLook.REBEL || look == FokuszLook.STUDIO
+    val round = look == FokuszLook.REBEL || look == FokuszLook.STUDIO || look == FokuszLook.CUSTOM
     val scaled = LocalDensity.current.fontScale > 1.55f
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         val meterSize = if (round) Modifier.widthIn(max = if (scaled) 288.dp else 248.dp).fillMaxWidth().aspectRatio(1f)
@@ -252,7 +282,7 @@ internal fun formattedTime(seconds: Long): String {
                         }
                         drawCircle(look.outline, radius, style = Stroke(stroke))
                     }
-                    FokuszLook.STUDIO -> {
+                    FokuszLook.STUDIO, FokuszLook.CUSTOM -> {
                         val inset = 9.dp.toPx()
                         val arc = Size(w - 2 * inset, h - 2 * inset)
                         val line = Stroke(6.dp.toPx(), cap = StrokeCap.Round)
@@ -316,5 +346,11 @@ internal fun formattedTime(seconds: Long): String {
                 if (selected) Text("✓ Kiválasztva", color = look.muted, style = MaterialTheme.typography.labelMedium)
             }
         }
+        if (active != FokuszLook.CUSTOM) {
+            FokuszAction("🎨 Saját dizájn készítése", Modifier.fillMaxWidth(), primary = false) {
+                FokuszAppearance.choose(c, FokuszLook.CUSTOM)
+            }
+        }
     }
+    if (active == FokuszLook.CUSTOM) CustomThemeEditor()
 }

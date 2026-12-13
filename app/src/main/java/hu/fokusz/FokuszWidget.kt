@@ -16,6 +16,7 @@ class FokuszWidget : AppWidgetProvider() {
         fun updateAll(c: Context, manager: AppWidgetManager, ids: IntArray) {
             val score = Store.bal(c)
             val title = QuestStore.current(c)?.title ?: "Válassz kezdő questet!"
+            CustomLook.ensure(c)
             val look = FokuszLook.read(FocusPrefs.appearance(c))
             ids.forEach { id ->
                 val views = RemoteViews(c.packageName, R.layout.fokusz_widget)

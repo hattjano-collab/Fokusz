@@ -15,7 +15,7 @@ import androidx.compose.ui.graphics.Color as ComposeColor
 import kotlin.math.roundToInt
 
 internal class NativeFokuszLook(context: Context) {
-    private val look = FokuszLook.read(FocusPrefs.appearance(context))
+    private val look = FokuszLook.read(FocusPrefs.appearance(context)).also { CustomLook.ensure(context) }
     val background = look.background.toArgb()
     val surface = look.surface.toArgb()
     val foreground = look.foreground.toArgb()
@@ -31,6 +31,13 @@ internal class NativeFokuszLook(context: Context) {
     val heading: Typeface = when (look) {
         FokuszLook.NIGHT -> context.resources.getFont(R.font.barlow_condensed_bold)
         FokuszLook.SAGE -> Typeface.create(Typeface.SERIF, Typeface.BOLD)
+        FokuszLook.CUSTOM -> when (CustomLook.palette.font) {
+            "condensed" -> context.resources.getFont(R.font.barlow_condensed_bold)
+            "serif" -> Typeface.create(Typeface.SERIF, Typeface.BOLD)
+            "sans" -> Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            "mono" -> Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+            else -> context.resources.getFont(R.font.bricolage_bold)
+        }
         else -> context.resources.getFont(R.font.bricolage_bold)
     }
 
