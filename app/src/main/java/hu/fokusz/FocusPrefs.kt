@@ -54,7 +54,47 @@ object FocusPrefs {
         "com.google.android.permissioncontroller", "com.miui.home", "com.android.launcher3",
         "com.google.android.apps.nexuslauncher"
     )
-    fun isEssential(c: Context, pkg: String): Boolean = pkg == c.packageName || pkg in essentialPackages
+
+    /**
+     * Kérésre mindig használható appok: Classroom, e-mail, ChatGPT, Chrome, Google és Beállítások.
+     * Ezeket sem a feloldási rendszer, sem a fókuszmód, sem a questek nem zárolják
+     * (a korábbi böngészőtiltást ez felülírja).
+     */
+    val alwaysUsable: List<Pair<String, Set<String>>> = listOf(
+        "Classroom" to setOf(CLASSROOM_PACKAGE),
+        "E-mail" to setOf("com.google.android.gm", "com.google.android.gm.lite", "com.microsoft.office.outlook",
+            "com.android.email", "com.samsung.android.email.provider"),
+        "ChatGPT" to setOf("com.openai.chatgpt"),
+        "Chrome" to setOf("com.android.chrome"),
+        "Google" to setOf("com.google.android.googlequicksearchbox"),
+        "Beállítások" to setOf("com.android.settings", "com.miui.securitycenter")
+    )
+    private val alwaysUsablePackages: Set<String> = alwaysUsable.flatMap { it.second }.toSet()
+
+    @Volatile private var homePackage: String? = null
+    /** Az alapértelmezett kezdőképernyő (pl. POCO- vagy Samsung-indító) sem zárolható. */
+    private fun launcher(c: Context): String = homePackage ?: runCatching {
+        val home = android.content.Intent(android.content.Intent.ACTION_MAIN)
+            .addCategory(android.content.Intent.CATEGORY_HOME)
+        c.packageManager.resolveActivity(home, 0)?.activityInfo?.packageName.orEmpty()
+    }.getOrDefault("").also { homePackage = it }
+
+    fun isAlwaysUsable(pkg: String): Boolean = pkg in alwaysUsablePackages
+
+    fun isEssential(c: Context, pkg: String): Boolean = pkg == c.packageName || pkg in essentialPackages ||
+        pkg in alwaysUsablePackages || (pkg.isNotBlank() && pkg == launcher(c))
+
+    /** Lebegő és osztott ablakban futó appok figyelése (alapból bekapcsolva). */
+    fun watchFloatingWindows(c: Context): Boolean = sp(c).getBoolean("watch_floating_windows", true)
+    fun setWatchFloatingWindows(c: Context, enabled: Boolean) {
+        sp(c).edit().putBoolean("watch_floating_windows", enabled).apply()
+    }
+
+    /** Kamera nélküli, kézi számlálás az edzős questeknél (alapból engedélyezett). */
+    fun manualWorkouts(c: Context): Boolean = sp(c).getBoolean("manual_workouts", true)
+    fun setManualWorkouts(c: Context, enabled: Boolean) {
+        sp(c).edit().putBoolean("manual_workouts", enabled).apply()
+    }
 
     fun alwaysAllowedInFocus(c: Context, pkg: String): Boolean = isEssential(c, pkg) || pkg in focusAllowed
 
