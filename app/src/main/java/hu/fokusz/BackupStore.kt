@@ -217,7 +217,7 @@ internal object BackupStore {
 
         val sections = document.optJSONObject("preferences") ?: JSONObject()
         val knownFields = fields().filterKeys { it != SocialUnlockStore.PREFS || sections.has(it) }
-        val settings = knownFields.mapValues { (file, fields) ->
+        val settings: MutableMap<String, Map<String, Any?>> = knownFields.mapValues { (file, fields) ->
             val section = sections.optJSONObject(file) ?: JSONObject()
             val dynamic = section.keys().asSequence().filter { it !in fields }
                 .mapNotNull { key -> appField(file, key)?.let { key to it } }.toMap()
@@ -232,11 +232,11 @@ internal object BackupStore {
                     .onSuccess { values[key] = it }
                     .onFailure { skipped += describe(file, key) }
             }
-            values
+            values as Map<String, Any?>
         }.toMutableMap()
         val choices = settings.getValue("fokusz_daily_starters_v1")
         if (!(choices.values.all { it == null } || (choices.values.none { it == null } && choices.values.toSet().size == 2))) {
-            settings["fokusz_daily_starters_v1"] = emptyMap()
+            settings["fokusz_daily_starters_v1"] = emptyMap<String, Any?>()
             skipped += "napi alapquestek"
         }
         val progress = when (val result = ProgressBackup.parse(document.optJSONObject("progress"))) {
