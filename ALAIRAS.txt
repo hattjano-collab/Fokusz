@@ -1,0 +1,1 @@
+Aláírás: ideiglenes hibakereső kulcs (a FOKUSZ_KEYSTORE_B64 és FOKUSZ_KEYSTORE_PASSWORD titok nincs beállítva)
