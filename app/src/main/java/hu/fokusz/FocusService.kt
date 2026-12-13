@@ -96,6 +96,7 @@ class FocusService : Service() {
     private var lastNotification=0L
     private var lastChessSync=0L
     private var lastDuolingoSync=0L
+    private var lastAutoBackupCheck=0L
     private var lastObservedDay: LocalDate? = null
 
     private val pulse = object : Runnable {
@@ -290,6 +291,10 @@ class FocusService : Service() {
         WeeklyWallet.pulse(this)
         DailySummary.maybePost(this)
         val elapsed=SystemClock.elapsedRealtime()
+        if (elapsed - lastAutoBackupCheck >= 600_000L || lastAutoBackupCheck == 0L) {
+            lastAutoBackupCheck = elapsed
+            if (AutoBackup.due(this)) background.launch { AutoBackup.run(this@FocusService) }
+        }
         if(elapsed-lastNotification>=20000L) {
             lastNotification=elapsed
             try {

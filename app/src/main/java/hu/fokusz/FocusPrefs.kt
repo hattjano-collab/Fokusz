@@ -52,7 +52,7 @@ object FocusPrefs {
         "com.android.inputmethod.latin", "com.miui.guardprovider"
     )
     private val essentialPackages = setOf(
-        CLASSROOM_PACKAGE, "android", "com.android.intentresolver", "com.android.systemui", "com.android.phone", "com.android.permissioncontroller",
+        "android", "com.android.intentresolver", "com.android.systemui", "com.android.phone", "com.android.permissioncontroller",
         "com.google.android.permissioncontroller", "com.miui.home", "com.android.launcher3",
         "com.google.android.apps.nexuslauncher"
     )
@@ -71,7 +71,50 @@ object FocusPrefs {
         "Google" to setOf("com.google.android.googlequicksearchbox"),
         "Beállítások" to setOf("com.android.settings", "com.miui.securitycenter")
     )
-    private val alwaysUsablePackages: Set<String> = alwaysUsable.flatMap { it.second }.toSet()
+    /** A Beállítások mindig elérhető marad, hogy a védelmet bármikor le lehessen állítani. */
+    const val FIXED_USABLE = "Beállítások"
+    private val defaultUsablePackages: Set<String> = alwaysUsable.flatMap { it.second }.toSet()
+    @Volatile private var usableCache: Set<String>? = null
+
+    /** A mindig használható appok csomagnevei: alapértelmezettek − eltávolítottak + hozzáadottak. */
+    fun alwaysUsablePackages(c: Context): Set<String> = usableCache ?: run {
+        val p = sp(c)
+        val removed = p.getStringSet("always_usable_removed", emptySet()).orEmpty()
+        val added = p.getStringSet("always_usable_added", emptySet()).orEmpty()
+        val fixed = alwaysUsable.first { it.first == FIXED_USABLE }.second
+        ((defaultUsablePackages - removed) + added + fixed).also { usableCache = it }
+    }
+
+    fun removedDefaultGroups(c: Context): List<String> {
+        val removed = sp(c).getStringSet("always_usable_removed", emptySet()).orEmpty()
+        return alwaysUsable.filter { (name, packages) -> name != FIXED_USABLE && packages.all { it in removed } }.map { it.first }
+    }
+
+    fun addedUsable(c: Context): Set<String> = sp(c).getStringSet("always_usable_added", emptySet()).orEmpty()
+
+    fun setDefaultGroup(c: Context, name: String, usable: Boolean) {
+        if (name == FIXED_USABLE) return
+        val packages = alwaysUsable.firstOrNull { it.first == name }?.second ?: return
+        val p = sp(c)
+        val removed = p.getStringSet("always_usable_removed", emptySet()).orEmpty()
+        p.edit().putStringSet("always_usable_removed", if (usable) removed - packages else removed + packages).commit()
+        usableCache = null
+    }
+
+    fun setAddedUsable(c: Context, pkg: String, usable: Boolean) {
+        val p = sp(c)
+        val added = p.getStringSet("always_usable_added", emptySet()).orEmpty()
+        p.edit().putStringSet("always_usable_added", if (usable) added + pkg else added - pkg).commit()
+        usableCache = null
+    }
+
+    fun resetAlwaysUsable(c: Context) {
+        sp(c).edit().remove("always_usable_removed").remove("always_usable_added").commit()
+        usableCache = null
+    }
+
+    /** Mentés visszaállítása után a gyorsítótárat újra kell olvasni. */
+    fun reloadAlwaysUsable() { usableCache = null }
 
     @Volatile private var homePackage: String? = null
     /** Az alapértelmezett kezdőképernyő (pl. POCO- vagy Samsung-indító) sem zárolható. */
@@ -81,10 +124,10 @@ object FocusPrefs {
         c.packageManager.resolveActivity(home, 0)?.activityInfo?.packageName.orEmpty()
     }.getOrDefault("").also { homePackage = it }
 
-    fun isAlwaysUsable(pkg: String): Boolean = pkg in alwaysUsablePackages
+    fun isAlwaysUsable(c: Context, pkg: String): Boolean = pkg in alwaysUsablePackages(c)
 
     fun isEssential(c: Context, pkg: String): Boolean = pkg == c.packageName || pkg in essentialPackages ||
-        pkg in alwaysUsablePackages || (pkg.isNotBlank() && pkg == launcher(c))
+        pkg in alwaysUsablePackages(c) || (pkg.isNotBlank() && pkg == launcher(c))
 
     /** Lebegő és osztott ablakban futó appok figyelése (alapból bekapcsolva). */
     fun watchFloatingWindows(c: Context): Boolean = sp(c).getBoolean("watch_floating_windows", true)

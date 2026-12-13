@@ -409,46 +409,62 @@ class MainActivity : ComponentActivity() {
     val pageScroll = rememberScrollState()
     var gameChoice by rememberSaveable { mutableIntStateOf(0) }
     val gamePositions = remember { IntArray(3) }
+    var drawerQuery by rememberSaveable { mutableStateOf("") }
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    val menuRevision = AppNav.menuRevision
+    val menuItems = remember(menuRevision) { MenuStore.visible(ctx) }
+    val bottomItems = remember(menuRevision) { MenuStore.bottomBar(ctx) }
+    fun go(target: SearchTarget) {
+        tab = target.tab
+        AppNav.pendingSection = target.section
+        drawerQuery = ""
+        searchQuery = ""
+        searchOpen = false
+        drawerScope.launch {
+            drawerState.close()
+            if (target.section == null) pageScroll.scrollTo(0)
+        }
+    }
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
-            ModalDrawerSheet(modifier=Modifier.width(295.dp),
+            ModalDrawerSheet(modifier=Modifier.width(320.dp),
                 drawerContainerColor=Panel) {
                 Column(Modifier.statusBarsPadding().navigationBarsPadding()
                     .verticalScroll(rememberScrollState()).padding(16.dp),
                     verticalArrangement=Arrangement.spacedBy(7.dp)) {
                     Text("FÓKUSZ",color=Mint,fontWeight=FontWeight.Black,fontSize=24.sp)
-                    Text("Válassz funkciót",color=Muted,fontSize=13.sp)
-                    Spacer(Modifier.height(12.dp))
-                    listOf(
-                        Triple(0,"♠","Gambling"),
-                        Triple(1,"✦","Questek"),
-                        Triple(2,"◷","Képernyőidő"),
-                        Triple(3,"▥","Statisztika"),
-                        Triple(4,"◎","AI-edző"),
-                        Triple(5,"◉","Fókuszmód"),
-                        Triple(6,"⚙","Beállítások"),
-                        Triple(8,"🔥","Duolingo"),
-                        Triple(9,"👥","Csapatok"),
-                        Triple(10,"📚","Xeropan"),
-                        Triple(11,"▣","Kvíz fotózása"),
-                        Triple(12,"▤","Időbank")
-                    ).forEach { (id,symbol,label) ->
-                        NavigationDrawerItem(
-                            label={Text(symbol + "   " + label,color=if(tab==id)Mint else White)},
-                            selected=tab==id,
-                            onClick={
-                                tab=id
-                                drawerScope.launch { drawerState.close() }
-                            },
-                            shape=RoundedCornerShape(15.dp)
-                        )
+                    SearchPanel(drawerQuery, { drawerQuery = it }) { go(it) }
+                    if (drawerQuery.isBlank()) {
+                        for (item in menuItems) {
+                            NavigationDrawerItem(
+                                label={
+                                    Column {
+                                        Text(item.symbol + "   " + item.title, color=if(tab==item.id)Mint else White,
+                                            fontWeight = if (tab == item.id) FontWeight.Bold else FontWeight.Normal)
+                                        Text(item.description, color=Muted, fontSize=11.sp, maxLines=1,
+                                            overflow=TextOverflow.Ellipsis)
+                                    }
+                                },
+                                selected=tab==item.id,
+                                onClick={ go(SearchTarget(item.title, item.id, "")) },
+                                shape=RoundedCornerShape(15.dp),
+                                modifier=Modifier.heightIn(min=60.dp)
+                            )
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        OutlinedButton(onClick={ go(SearchTarget("Menü", MenuStore.SETTINGS, "", "Menü")) },
+                            modifier=Modifier.fillMaxWidth(), border=BorderStroke(1.dp,Border)) {
+                            Text("✎  Menü sorrendje és elrejtés", color=Mint)
+                        }
                     }
                 }
             }
         }
     ) {
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalPageScroll provides pageScroll) {
     Column(
         Modifier.weight(1f).fillMaxWidth()
             .verticalScroll(pageScroll).padding(horizontal = 20.dp, vertical = 17.dp),
@@ -480,10 +496,21 @@ class MainActivity : ComponentActivity() {
                 colors=ButtonDefaults.outlinedButtonColors(contentColor=Mint)) {
                 Text("☰  MENÜ",fontWeight=FontWeight.Bold)
             }
-            Text(listOf("Gambling","Questek","Képernyőidő","Statisztika",
-                "AI-edző","Fókuszmód","Beállítások","Fókusz","Duolingo","Csapatok","Xeropan",
-                "Kvíz fotózása","Időbank").getOrElse(tab) { "Fókusz" },
-                color=White,fontWeight=FontWeight.Bold, fontSize=15.sp)
+            Text(MenuStore.entry(tab)?.title ?: "Fókusz",
+                color=White,fontWeight=FontWeight.Bold, fontSize=15.sp, modifier=Modifier.weight(1f))
+            OutlinedButton(onClick={ searchOpen = !searchOpen },
+                border=BorderStroke(1.dp,Border),shape=RoundedCornerShape(13.dp),
+                colors=ButtonDefaults.outlinedButtonColors(contentColor=Mint)) {
+                Text("🔍",fontWeight=FontWeight.Bold)
+            }
+        }
+        if (searchOpen) {
+            FokuszCard {
+                SearchPanel(searchQuery, { searchQuery = it }) { go(it) }
+                androidx.compose.material3.TextButton(onClick = { searchOpen = false; searchQuery = "" }) {
+                    Text("Keresés bezárása", color = Mint)
+                }
+            }
         }
 
         if(tab == 1 || tab == 3) {
@@ -701,6 +728,7 @@ class MainActivity : ComponentActivity() {
         } else if (tab == 1) {
             QuestPanel(isRunning, usageOk, overlayOk, { tab = 2 }, { tab = 6 })
         } else if (tab == 2) {
+            RestoreOfferCard { go(SearchTarget("Mentés", MenuStore.SETTINGS, "", "Mentés és adatvédelem")) }
             ScreenTimeOverview(bal, isRunning && usageOk && overlayOk, { tab = 12 }, { tab = 6 })
             // A védelem kártyája ugyanaz, mint a Beállításokban; a feloldási és appbeállítások
             // egyetlen helyen, a Beállítások fülön szerkeszthetők.
@@ -739,9 +767,10 @@ class MainActivity : ComponentActivity() {
             modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontSize = 11.sp)
         Spacer(Modifier.height(8.dp))
     }
+    }
     Row(Modifier.fillMaxWidth().background(Panel).padding(horizontal = 8.dp, vertical = 4.dp)) {
-        for ((id, symbol, title) in listOf(Triple(2,"◷","Képernyőidő"), Triple(0,"♠","Gambling"), Triple(12,"▤","Időbank"))) {
-            NavTab(title, symbol, tab == id, Modifier.weight(1f)) { tab = id }
+        for (item in bottomItems) {
+            NavTab(item.title, item.symbol, tab == item.id, Modifier.weight(1f)) { go(SearchTarget(item.title, item.id, "")) }
         }
     }
     }

@@ -33,6 +33,8 @@ object Store {
     private fun sp(c: Context) = c.getSharedPreferences("f", 0)
     private const val WALLET_DEBITS = "backup_wallet_debits"
     private const val INSTALLATION = "backup_installation"
+    /** Időbankból és célperselyekből összesen kivett idő (a mentés-visszaállítás egyeztetéséhez). */
+    private const val BANK_OUT = "bank_out_total"
     private const val LAST_RESTORE = "backup_last_restore"
     private const val LAST_BACKUP_ID = "backup_last_id"
     private const val QUIZ_ATTEMPTS = "quiz_attempts_v1"
@@ -298,6 +300,7 @@ object Store {
             val settings = sp(c)
             val editor = settings.edit().putInt("b", balance + delta)
             if (deposit) editor.putLong(WALLET_DEBITS, settings.getLong(WALLET_DEBITS, 0L) + seconds)
+            else editor.putLong(BANK_OUT, settings.getLong(BANK_OUT, 0L) + seconds)
             TimeBank.write(editor, existing.copy(ready = existing.ready - delta))
             if (!editor.commit()) return false
             ScreenTimeLedger.record(c, if (deposit) "Befizetés az időbankba" else "Kivét az időbankból", delta)
@@ -395,6 +398,61 @@ object Store {
 
     data class Goal(val id: String, val title: String, val target: Int, val perReward: Int, val saved: Int)
 
+    /** Az időbank és a célperselyek mentése. */
+    @Synchronized internal fun bankBackup(c: Context): JSONObject {
+        walletBackup(c)
+        val state = bank(c)
+        val p = sp(c)
+        return JSONObject().put("day", state.day.toString()).put("ready", state.ready).put("pending", state.pending)
+            .put("out", p.getLong(BANK_OUT, 0L)).put("installation", p.getString(INSTALLATION, ""))
+            .put("goals", p.getString("savings_goals", "[]"))
+    }
+
+    /**
+     * Időbank visszaállítása. Ugyanazon a telepítésen a mentés óta kivett időt levonjuk, így
+     * egy régebbi mentés nem adhatja vissza a már felhasznált perceket. A mentés napja óta
+     * eltelt napokra a szokásos (aktivitáshoz kötött) kamat jár. Visszaadja az új bankösszeget.
+     */
+    @Synchronized internal fun restoreBank(c: Context, json: JSONObject): Long {
+        val today = WeeklyWalletClock.today()
+        val current = bank(c)
+        val p = sp(c)
+        val day = LocalDate.parse(json.getString("day")).let { if (it > today) today else it }
+        var ready = json.getLong("ready").coerceIn(0L, MAX_SAFE_SECONDS.toLong())
+        var pending = json.getLong("pending").coerceIn(0L, MAX_SAFE_SECONDS - ready)
+        val sameInstallation = json.optString("installation") == p.getString(INSTALLATION, null)
+        if (sameInstallation) {
+            var spent = (p.getLong(BANK_OUT, 0L) - json.optLong("out", 0L)).coerceAtLeast(0L)
+            val fromReady = minOf(spent, ready)
+            ready -= fromReady
+            spent -= fromReady
+            pending = (pending - spent).coerceAtLeast(0L)
+        }
+        val restored = TimeBankState(day, ready.toInt(), pending.toInt(), 0).advance(today, TimeBank.interestCap(c))
+        val editor = p.edit()
+        TimeBank.write(editor, restored)
+        // A célperselyeket csak üres helyi állapotba (pl. újratelepítés után) töltjük vissza.
+        val goalsText = json.optString("goals", "[]")
+        if (goals(c).isEmpty() && validGoals(goalsText)) editor.putString("savings_goals", goalsText)
+        if (!editor.commit()) error("Az időbankot nem sikerült menteni.")
+        val before = current.ready.toLong() + current.pending
+        val after = restored.ready.toLong() + restored.pending
+        val delta = (after - before).coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong()).toInt()
+        if (delta != 0) ScreenTimeLedger.record(c, "Időbank visszaállítása mentésből", delta)
+        return after
+    }
+
+    private fun validGoals(text: String): Boolean = runCatching {
+        val array = JSONArray(text)
+        require(array.length() <= 100)
+        for (index in 0 until array.length()) {
+            val item = array.getJSONArray(index)
+            require(item.getString(1).isNotBlank() && item.getString(1).length <= 80)
+            val target = item.getInt(2)
+            require(target in 1..MAX_SAFE_SECONDS && item.getInt(3) in 0..target && item.getInt(4) in 0..target)
+        }
+    }.isSuccess
+
     @Synchronized fun goals(c: Context): List<Goal> {
         val raw = sp(c).getString("savings_goals", "[]") ?: "[]"
         val array = runCatching { JSONArray(raw) }.getOrNull() ?: return emptyList()
@@ -433,7 +491,9 @@ object Store {
             val goal = all.firstOrNull { it.id == id } ?: return false
             val balance = bal(c)
             if (balance.toLong() + goal.saved > MAX_SAFE_SECONDS) return false
-            if (!sp(c).edit().putInt("b", balance + goal.saved)
+            val prefs = sp(c)
+            if (!prefs.edit().putInt("b", balance + goal.saved)
+                    .putLong(BANK_OUT, prefs.getLong(BANK_OUT, 0L) + goal.saved)
                     .putString("savings_goals", encodeGoals(all.filter { it.id != id })).commit()) return false
             ScreenTimeLedger.record(c, "Célpersely kivétele: ${goal.title}", goal.saved)
         }

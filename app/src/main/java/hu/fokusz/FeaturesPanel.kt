@@ -329,12 +329,7 @@ private val C get() = FokuszAppearance.look.track
         }
 
         SettingsSection("Korlátozott appok", "Appnként: feloldás, saját keret, napi plafon") {
-            FokuszCard {
-                Text("Mindig használható appok", color = A, fontWeight = FontWeight.Bold)
-                for ((name, _) in FocusPrefs.alwaysUsable) Text("✓ $name", color = W)
-                Text("Ezeket semmilyen szabály (feloldás, fókuszmód, quest) nem zárolja. A kezdőképernyő és maga a Fókusz is mindig elérhető.",
-                    color = M, fontSize = 12.sp)
-            }
+            FokuszCard { key(restored) { AlwaysUsablePanel() } }
             FokuszCard { key(restored) { AppLimitsPanel(focus = false) } }
             FokuszCard {
                 Text("Közösségi szünet", color = A, fontWeight = FontWeight.Bold)
@@ -449,6 +444,12 @@ private val C get() = FokuszAppearance.look.track
             }
         }
 
+        SettingsSection("Menü", "Sorrend, elrejtés, alsó sáv") {
+            FokuszCard {
+                MenuEditor(AppNav.menuRevision) { AppNav.menuRevision++ }
+            }
+        }
+
         SettingsSection("Megjelenés és visszajelzések", "Dizájn, rezgés, vicces üzenetek") {
             ThemePicker()
             FokuszCard {
@@ -478,6 +479,9 @@ private val C get() = FokuszAppearance.look.track
             FeatureCard("Biztonsági mentés") {
                 BackupPanel {
                     FokuszAppearance.load(ctx)
+                    FocusPrefs.reloadAlwaysUsable()
+                    AppNav.menuRevision++
+                    FocusService.refreshUnlocks()
                     restored++
                 }
             }

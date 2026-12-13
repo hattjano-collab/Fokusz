@@ -13,7 +13,7 @@ import java.util.UUID
 
 internal object BackupStore {
     private const val FORMAT = "hu.fokusz.backup"
-    private const val VERSION = 1
+    private const val VERSION = 2
     private const val MAX_BYTES = 8 * 1024 * 1024
     private const val INVALID = "Ez nem érvényes Fókusz-mentés."
     private val fingerprint = Regex("[0-9a-f]{64}")
@@ -29,8 +29,18 @@ internal object BackupStore {
         val id: String,
         val issuedAt: Long,
         val wallet: Store.BackupWalletData,
-        val preferences: Map<String, Map<String, Any?>>
-    )
+        val preferences: Map<String, Map<String, Any?>>,
+        /** Haladás, statisztika és időbank (3.8.1-től). Null, ha hiányzik vagy módosították. */
+        val progress: ProgressBackup.Parsed? = null,
+        /** A mentés olyan részei, amelyeket nem lehetett beolvasni; a többi visszaállítható. */
+        val skipped: List<String> = emptyList(),
+        val walletValid: Boolean = true,
+    ) {
+        val settingsCount: Int get() = preferences.values.sumOf { section -> section.values.count { it != null } }
+    }
+
+    internal data class RestoreResult(val walletRestored: Boolean, val progressRestored: Boolean,
+                                      val bankSeconds: Long?, val problems: List<String>)
 
     private class Field(
         val fromPreference: (Any) -> Any = { it },
@@ -47,6 +57,12 @@ internal object BackupStore {
         options["vibrations"] = bool()
         options["unlock_pause_seconds"] = integer(0..60)
         options["daily_summary"] = bool()
+        options["auto_backup"] = bool()
+        options["menu_order"] = Field { value -> text(value, 200).also { require(it.matches(Regex("[0-9,]*"))) } }
+        options["menu_hidden"] = Field { value -> text(value, 200).also { require(it.matches(Regex("[0-9,]*"))) } }
+        for (key in listOf("always_usable_added", "always_usable_removed")) {
+            options[key] = Field({ JSONArray(it as Set<*>) }) { value -> lenientSet(value as JSONArray, 500) { it.matches(packageName) } }
+        }
         options["appearance.theme_id"] = Field { value ->
             text(value, 16).also { require(it in setOf("rebel", "studio", "night", "play", "sage")) }
         }
@@ -63,7 +79,7 @@ internal object BackupStore {
             SocialUnlockStore.PREFS to mapOf(
                 "selected" to Field({ JSONArray(it as Set<*>) }) { value ->
                     // 3.7-től bármelyik app kijelölhető feloldásra, ezért csak a csomagnév formáját ellenőrizzük.
-                    stringSet(value as JSONArray, 500) { it.matches(packageName) }
+                    lenientSet(value as JSONArray, 500) { it.matches(packageName) }
                 },
                 "jokes" to bool(),
                 "baselineMinutes" to integer(0..1440)
@@ -86,7 +102,7 @@ internal object BackupStore {
             "fokusz_quiz_v1" to mapOf(
                 "exams" to jsonRows(10_000, ::validateExam),
                 "reviewed" to Field({ JSONArray(it as Set<*>) }) { value ->
-                    stringSet(value as JSONArray, 100_000, practiceId::matches)
+                    lenientSet(value as JSONArray, 100_000, practiceId::matches)
                 }
             )
         )
@@ -137,6 +153,7 @@ internal object BackupStore {
             .put("issuedAt", System.currentTimeMillis())
             .put("wallet", wallet)
             .put("preferences", sections)
+            .put("progress", ProgressBackup.export(c))
         val bytes = document.toString().toByteArray(Charsets.UTF_8)
         require(bytes.size <= MAX_BYTES) { "A mentés meghaladja a 8 MB-os mérethatárt." }
         checkNotNull(c.contentResolver.openOutputStream(uri, "wt")).use { it.write(bytes) }
@@ -158,49 +175,97 @@ internal object BackupStore {
     }
 
     private fun decode(data: String): Snapshot {
-        try {
+        val document = try {
             val parser = JSONTokener(data.removePrefix("\uFEFF"))
-            val document = parser.nextValue() as JSONObject
-            require(parser.nextClean() == '\u0000' && document.getString("format") == FORMAT &&
-                number(document.get("version")) == VERSION.toLong())
-            val id = uuid(document.get("id") as String)
-            val issuedAt = number(document.get("issuedAt"))
-            require(issuedAt > 0L && issuedAt <= System.currentTimeMillis() + 300_000L)
-            val wallet = document.getJSONObject("wallet")
-            val walletData = Store.BackupWallet(
-                date(wallet.get("date")),
-                number(wallet.get("seconds")).also { require(it in 0L..Store.MAX_SAFE_SECONDS.toLong()) }.toInt(),
-                number(wallet.get("spendSeconds")).also { require(it >= 0L) },
-                uuid(wallet.get("installation") as String)
-            )
-            val chess = stringSet(wallet.getJSONArray("chessReceipts"), 200_000, chessReceipt::matches)
-            val study = stringSet(wallet.getJSONArray("studyReceipts"), 10_000, studyReceipt::matches)
-            val boss = stringSet(wallet.optJSONArray("bossReceipts") ?: JSONArray(), 10_000, bossReceipt::matches)
-            val quiz = wallet.getJSONArray("quizAttempts").also {
-                validateRows(it, 100_000, ::validateAttempt)
-            }
-            val sections = document.getJSONObject("preferences")
-            val knownFields = fields().filterKeys { it != SocialUnlockStore.PREFS || sections.has(it) }
-            val settings = knownFields.mapValues { (file, fields) ->
-                val section = if (sections.has(file)) sections.getJSONObject(file) else JSONObject()
-                val dynamic = section.keys().asSequence().filter { it !in fields }
-                    .mapNotNull { key -> appField(file, key)?.let { key to it } }.toMap()
-                (fields + dynamic).mapValues { (key, field) ->
-                    if (section.has(key)) field.fromDocument(section.get(key)) else null
-                }
-            }
-            val choices = settings.getValue("fokusz_daily_starters_v1")
-            require(choices.values.all { it == null } ||
-                (choices.values.none { it == null } && choices.values.toSet().size == 2))
-            return Snapshot(id, issuedAt, Store.BackupWalletData(walletData, chess, study, quiz, boss), settings)
+            parser.nextValue() as JSONObject
         } catch (exception: Exception) {
-            throw IllegalArgumentException(INVALID, exception)
+            throw IllegalArgumentException("$INVALID A fájl nem olvasható JSON-ként (lehet, hogy nem a Fókusz mentése, vagy megsérült).", exception)
         } catch (error: StackOverflowError) {
             throw IllegalArgumentException(INVALID, error)
         }
+        require(document.optString("format") == FORMAT) {
+            "$INVALID Ez a fájl nem a Fókusz mentése (hiányzik a formátumjelölés)."
+        }
+        val version = runCatching { number(document.get("version")) }.getOrDefault(0L)
+        require(version in 1L..VERSION.toLong()) {
+            "$INVALID A mentés egy újabb Fókusz-verzióval készült ($version). Frissítsd az appot."
+        }
+        val skipped = mutableListOf<String>()
+        val id = runCatching { uuid(document.get("id") as String) }.getOrElse { UUID.randomUUID().toString() }
+        val issuedAt = runCatching { number(document.get("issuedAt")) }.getOrDefault(0L)
+            .let { if (it <= 0L || it > System.currentTimeMillis()) System.currentTimeMillis() else it }
+
+        val walletJson = document.optJSONObject("wallet") ?: JSONObject()
+        var walletValid = true
+        val walletData = runCatching {
+            Store.BackupWallet(
+                date(walletJson.get("date")),
+                number(walletJson.get("seconds")).also { require(it in 0L..Store.MAX_SAFE_SECONDS.toLong()) }.toInt(),
+                number(walletJson.get("spendSeconds")).also { require(it >= 0L) },
+                uuid(walletJson.get("installation") as String)
+            )
+        }.getOrElse {
+            walletValid = false
+            skipped += "mai egyenleg"
+            // Korábbi napnak jelölve: az egyenleg nem íródik felül, csak a nyugták egyesülnek.
+            Store.BackupWallet(LocalDate.of(2000, 1, 1), 0, 0L, UUID.randomUUID().toString())
+        }
+        val chess = lenientSet(walletJson.optJSONArray("chessReceipts"), 200_000, chessReceipt::matches)
+        val study = lenientSet(walletJson.optJSONArray("studyReceipts"), 10_000, studyReceipt::matches)
+        val boss = lenientSet(walletJson.optJSONArray("bossReceipts"), 10_000, bossReceipt::matches)
+        val quiz = keepValidRows(walletJson.optJSONArray("quizAttempts") ?: JSONArray(), 100_000, ::validateAttempt)
+
+        val sections = document.optJSONObject("preferences") ?: JSONObject()
+        val knownFields = fields().filterKeys { it != SocialUnlockStore.PREFS || sections.has(it) }
+        val settings = knownFields.mapValues { (file, fields) ->
+            val section = sections.optJSONObject(file) ?: JSONObject()
+            val dynamic = section.keys().asSequence().filter { it !in fields }
+                .mapNotNull { key -> appField(file, key)?.let { key to it } }.toMap()
+            val values = linkedMapOf<String, Any?>()
+            for ((key, field) in fields + dynamic) {
+                if (!section.has(key)) {
+                    values[key] = null
+                    continue
+                }
+                // Hibás mező: kihagyjuk (a helyi érték megmarad), a többi visszaállítható.
+                runCatching { field.fromDocument(section.get(key)) }
+                    .onSuccess { values[key] = it }
+                    .onFailure { skipped += describe(file, key) }
+            }
+            values
+        }.toMutableMap()
+        val choices = settings.getValue("fokusz_daily_starters_v1")
+        if (!(choices.values.all { it == null } || (choices.values.none { it == null } && choices.values.toSet().size == 2))) {
+            settings["fokusz_daily_starters_v1"] = emptyMap()
+            skipped += "napi alapquestek"
+        }
+        val progress = when (val result = ProgressBackup.parse(document.optJSONObject("progress"))) {
+            is ProgressBackup.ParseResult.Ok -> result.parsed
+            ProgressBackup.ParseResult.Missing -> null
+            is ProgressBackup.ParseResult.Rejected -> {
+                skipped += result.reason
+                null
+            }
+        }
+        return Snapshot(id, issuedAt, Store.BackupWalletData(walletData, chess, study, quiz, boss), settings,
+            progress, skipped.distinct(), walletValid)
     }
 
-    fun restore(c: Context, snapshot: Snapshot): Boolean {
+    private fun describe(file: String, key: String): String = when (file) {
+        "fokusz_options_v1" -> "beállítás: $key"
+        "fokusz_social_use_v1" -> "napi appkorlát: ${key.removePrefix("limit_")}"
+        SocialUnlockStore.PREFS -> "feloldási beállítás: $key"
+        "fokusz_chess_v2" -> "sakkfiók"
+        "fokusz_focus_subjects_v1" -> "tantárgyak"
+        "fokusz_focus_v1" -> "tanulási jegyzetek"
+        "fokusz_user_quests" -> "saját questek"
+        "fokusz_boss_v1" -> "Boss Fight célok"
+        "fokusz_study_tools_v1" -> "tanulási eszközök"
+        "fokusz_quiz_v1" -> "kvízek"
+        else -> "$file/$key"
+    }
+
+    fun restore(c: Context, snapshot: Snapshot): RestoreResult {
         val edits = snapshot.preferences.map { (file, values) ->
             val preferences = c.getSharedPreferences(file, Context.MODE_PRIVATE)
             val previous = preferences.all.filterKeys { it in values }
@@ -220,9 +285,20 @@ internal object BackupStore {
             }
             throw e
         }
+        val problems = mutableListOf<String>()
+        var progressRestored = false
+        var bankSeconds: Long? = null
+        snapshot.progress?.let { progress ->
+            runCatching { ProgressBackup.restore(c, progress) }
+                .onSuccess { bank ->
+                    progressRestored = true
+                    bankSeconds = bank
+                }
+                .onFailure { problems += "A haladást és az időbankot nem sikerült visszaállítani." }
+        }
         QuestStore.applyConfiguredIfIdle(c)
         ProgressStore.updateWidget(c)
-        return restoreBalance
+        return RestoreResult(restoreBalance, progressRestored, bankSeconds, problems)
     }
 
     private data class PreferenceChange(
@@ -270,10 +346,31 @@ internal object BackupStore {
         return id
     }
 
+    /** Sorok listája: a hibás vagy ismétlődő sorokat kihagyja, nem az egész mezőt dobja el. */
     private fun jsonRows(maxCount: Int, validate: (JSONObject) -> String) =
-        Field({ JSONArray(it as String) }) { value ->
-            (value as JSONArray).also { validateRows(it, maxCount, validate) }.toString()
+        Field({ JSONArray(it as String) }) { value -> keepValidRows(value as JSONArray, maxCount, validate).toString() }
+
+    private fun keepValidRows(data: JSONArray, maxCount: Int, validate: (JSONObject) -> String): JSONArray {
+        val kept = JSONArray()
+        val ids = hashSetOf<String>()
+        for (index in 0 until data.length()) {
+            if (kept.length() >= maxCount) break
+            val row = data.optJSONObject(index) ?: continue
+            val id = runCatching { validate(row) }.getOrNull() ?: continue
+            if (ids.add(id)) kept.put(row)
         }
+        return kept
+    }
+
+    private fun lenientSet(data: JSONArray?, maxCount: Int, check: (String) -> Boolean): Set<String> {
+        val values = linkedSetOf<String>()
+        if (data == null) return values
+        for (index in 0 until minOf(data.length(), maxCount)) {
+            val value = data.opt(index) as? String ?: continue
+            if (check(value)) values.add(value)
+        }
+        return values
+    }
 
     private fun validateRows(data: JSONArray, maxCount: Int, validate: (JSONObject) -> String) {
         require(data.length() <= maxCount)

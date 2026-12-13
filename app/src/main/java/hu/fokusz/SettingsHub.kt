@@ -22,6 +22,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -38,7 +40,19 @@ import kotlinx.coroutines.delay
 ) {
     var expanded by rememberSaveable(title) { mutableStateOf(startOpen) }
     val look = FokuszAppearance.look
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val scroll = LocalPageScroll.current
+    var top by remember { mutableStateOf(0f) }
+    val requested = AppNav.pendingSection
+    LaunchedEffect(requested) {
+        if (requested == title) {
+            expanded = true
+            AppNav.pendingSection = null
+            delay(150L)
+            scroll?.let { it.animateScrollTo((it.value + top - 120f).toInt().coerceAtLeast(0)) }
+        }
+    }
+    Column(Modifier.onGloballyPositioned { top = it.positionInRoot().y },
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val header = Modifier.clickable(onClickLabel = if (expanded) "Összecsukás" else "Kinyitás",
             role = Role.Button, onClick = { expanded = !expanded })
         FokuszCard(header, color = if (expanded) look.hero else look.surface) {
