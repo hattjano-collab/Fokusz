@@ -1,0 +1,2 @@
+Aláírás: állandó Fókusz-kulcs (a frissítés a telepített app fölé telepíthető)
+Signer #1 certificate SHA-256 digest: f81750d709d2b64a2c8de2c8415533dd30f0c134d94b697c5db77985a5d0c783
