@@ -270,6 +270,7 @@ private val C get() = FokuszAppearance.look.track
                 }
             }
         }
+        if (phase == 0) ExamPlanCard { selectedMinutes = it.coerceIn(15, 120) }
         if (phase != 1) {
             FeatureCard("Mennyi időd van?") { QuickTaskSuggestions() }
             if (notes.isNotEmpty()) FeatureCard("Jegyzetek") { FocusNoteHistory(notes) }

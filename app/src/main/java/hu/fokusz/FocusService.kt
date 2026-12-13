@@ -50,6 +50,7 @@ class FocusService : Service() {
         private const val METER_INTERVAL_MS = 1000L
         private const val FOREGROUND_POLL_INTERVAL_MS = 250L
         private const val FLOATING_GRACE_MS = 15_000L
+        private const val EXPIRY_WARNING_MS = 60_000L
         /** UsageEvents.Event.ACTIVITY_DESTROYED (rejtett API-konstans, értéke 24). */
         private const val ACTIVITY_DESTROYED_EVENT = 24
         private var running: FocusService? = null
@@ -73,6 +74,7 @@ class FocusService : Service() {
     private var banner: View? = null
     private var bannerText: TextView? = null
     private var bannerPackage = ""
+    private var warnedGrant = ""
     private var bannerName = ""
     private var cover: View? = null
     private var coverReason: CoverReason? = null
@@ -258,7 +260,17 @@ class FocusService : Service() {
         val grant = time?.let { SocialUnlockStore.current(this, pkg, it) }
         if (time != null && grant != null) {
             visibleGrant = grant
-            handler.postDelayed(expiryPulse, grant.millisLeft(time))
+            val left = grant.millisLeft(time)
+            handler.postDelayed(expiryPulse, left)
+            // Egy perccel a lejárat előtt rövid rezgés és üzenet, hogy ne váratlanul záruljon le.
+            if (allowCharge && grant.minutes > 1 && left in 1L..EXPIRY_WARNING_MS && warnedGrant != grant.id) {
+                warnedGrant = grant.id
+                ScreenTimeAlerts.vibrate(this)
+                runCatching {
+                    android.widget.Toast.makeText(this, "${grant.appName}: még 1 perc, utána újra zárolódik.",
+                        android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
         }
         if (selected && grant == null) {
             val expiredMinutes = visibleGrant?.takeIf { it.packageName == pkg }?.minutes
